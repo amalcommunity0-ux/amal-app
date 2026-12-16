@@ -63,12 +63,14 @@ select lives_ok($$ insert into public.community_posts (group_id, body) values ('
 
 -- ---------- organisation claims: only an approved manager edits, and never the status
 select lives_ok($$ insert into public.org_claims (org_id, job_title) values ('01000000-0000-0000-0000-000000000000', 'Manager') $$, 'B asks to manage the centre');
-select is((with u as (update public.organizations set phone = '0100' returning 1) select count(*)::int from u), 0, 'B cannot edit before approval');
+update public.organizations set phone = '0100';
+select isnt((select phone from public.organizations where id = '01000000-0000-0000-0000-000000000000'), '0100', 'B cannot edit before approval');
 select throws_ok($$ select public.review_claim((select id from public.org_claims), true) $$, '42501', null, 'B cannot approve their own claim');
 set local request.jwt.claims = '{"sub":"cccccccc-0000-0000-0000-000000000000"}';
 select lives_ok($$ select public.review_claim((select id from public.org_claims), true) $$, 'admin approves the claim');
 set local request.jwt.claims = '{"sub":"bbbbbbbb-0000-0000-0000-000000000000"}';
-select is((with u as (update public.organizations set phone = '0100' returning 1) select count(*)::int from u), 1, 'the approved manager edits contact details');
+update public.organizations set phone = '0101';
+select is((select phone from public.organizations where id = '01000000-0000-0000-0000-000000000000'), '0101', 'the approved manager edits contact details');
 select throws_ok($$ update public.organizations set status = 'verified' $$, '42501', null, 'a manager cannot change verification status');
 
 -- ---------- catalogue: original programmes tagged by need
