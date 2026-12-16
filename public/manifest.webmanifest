@@ -1,0 +1,12 @@
+{
+  "name": "أمل · AMAL",
+  "short_name": "أمل",
+  "description": "منصة تعليمية دامجة للأطفال وأسرهم · Inclusive learning for children and families",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8F7FD",
+  "theme_color": "#9D8CF2",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

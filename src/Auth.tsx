@@ -1,135 +1,99 @@
 import { useState, type FormEvent } from 'react'
 import { supabase } from './supabase.ts'
-import { errorText, type AppError, type T } from './i18n.ts'
+import { useI18n } from './lib.ts'
+import { Msg, useAction } from './ui.tsx'
+import { GuestButton } from './Intro.tsx'
 
 type Mode = 'signIn' | 'signUp' | 'reset'
 
-export function Auth({ t }: { t: T }) {
-  const [mode, setMode] = useState<Mode>('signIn')
+export function Auth({ initial }: { initial: Mode }) {
+  const { l } = useI18n()
+  const [mode, setMode] = useState<Mode>(initial)
+  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<AppError | null>(null)
-  const [sent, setSent] = useState(false)
-
-  function switchTo(next: Mode) {
-    setMode(next)
-    setError(null)
-    setSent(false)
-  }
+  const a = useAction()
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    setBusy(true)
-    setError(null)
-    setSent(false)
     const redirectTo = window.location.origin
-    const { error } =
-      mode === 'signIn'
-        ? await supabase.auth.signInWithPassword({ email, password })
-        : mode === 'signUp'
-          ? await supabase.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo } })
-          : await supabase.auth.resetPasswordForEmail(email, { redirectTo })
-    setBusy(false)
-    if (error) setError(error)
-    else if (mode !== 'signIn') setSent(true)
+    if (mode === 'signIn') await a.run(() => supabase.auth.signInWithPassword({ email, password }))
+    else if (mode === 'signUp')
+      await a.run(async () => {
+        const res = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo, data: { display_name: name.trim() } } })
+        // with email confirmation on, there is no session yet: say so
+        if (!res.error && !res.data.session) a.setOk(l('أرسلنا رسالة تأكيد إلى بريدك.', 'We sent a confirmation email.'))
+        return res
+      })
+    else await a.run(() => supabase.auth.resetPasswordForEmail(email, { redirectTo }), l('إذا كان البريد مسجلاً، ستصلك رسالة لاستعادة كلمة المرور.', 'If that email is registered, a reset link is on its way.'))
   }
 
-  const title = mode === 'signIn' ? t.signIn : mode === 'signUp' ? t.signUp : t.forgotPassword
+  const title = mode === 'signIn' ? l('تسجيل الدخول', 'Sign in') : mode === 'signUp' ? l('إنشاء حساب', 'Create an account') : l('نسيت كلمة المرور', 'Forgot password')
+  const switchTo = (m: Mode) => {
+    setMode(m)
+    a.setError(null)
+    a.setOk(null)
+  }
 
   return (
     <div className="auth">
       <section className="hero">
-        <h1>{t.tagline}</h1>
-        <p>{t.intro}</p>
+        <img src="/amal-logo.jpg" alt="Amal" className="hero-logo small" width="260" height="157" />
+        <h1>{l('لكل طفل طريقة لينمو', 'Every child has a way to grow')}</h1>
+        <p>{l('تريد التجربة بسرعة؟ ادخل كضيف بدون بريد إلكتروني.', 'Just want to try it? Continue as a guest, no email needed.')}</p>
+        <GuestButton className="secondary" />
       </section>
 
       <form className="card" onSubmit={submit}>
         <h2>{title}</h2>
+        {mode === 'signUp' && (
+          <label>
+            {l('اسمك (كما يظهر في المجتمع)', 'Your name (as shown in the community)')}
+            <input required maxLength={60} autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+        )}
         <label>
-          {t.email}
+          {l('البريد الإلكتروني', 'Email')}
           <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         {mode !== 'reset' && (
           <label>
-            {t.password}
-            <input
-              type="password"
-              autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'}
-              required
-              minLength={mode === 'signUp' ? 8 : undefined}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              aria-describedby={mode === 'signUp' ? 'pw-hint' : undefined}
-            />
-            {mode === 'signUp' && <small id="pw-hint">{t.passwordHint}</small>}
+            {l('كلمة المرور', 'Password')}
+            <input type="password" required minLength={mode === 'signUp' ? 8 : undefined} value={password}
+              autoComplete={mode === 'signUp' ? 'new-password' : 'current-password'} onChange={(e) => setPassword(e.target.value)}
+              aria-describedby={mode === 'signUp' ? 'pw-hint' : undefined} />
+            {mode === 'signUp' && <small id="pw-hint">{l('8 أحرف على الأقل', 'At least 8 characters')}</small>}
           </label>
         )}
-
-        {error && <p className="msg error" role="alert">{errorText(t, error)}</p>}
-        {sent && <p className="msg ok" role="status">{t.checkEmail}</p>}
-
-        <button type="submit" className="primary" disabled={busy}>
-          {busy ? t.loading : mode === 'reset' ? t.sendResetLink : title}
-        </button>
-
+        <Msg error={a.error} ok={a.ok} />
+        <button type="submit" className="primary" disabled={a.busy}>{a.busy ? l('لحظة…', 'One moment…') : mode === 'reset' ? l('إرسال رابط الاستعادة', 'Send reset link') : title}</button>
         <div className="switches">
           {mode === 'signIn' && (
             <>
-              <button type="button" className="link" onClick={() => switchTo('reset')}>{t.forgotPassword}</button>
-              <span>
-                {t.noAccount} <button type="button" className="link" onClick={() => switchTo('signUp')}>{t.signUp}</button>
-              </span>
+              <button type="button" className="link" onClick={() => switchTo('reset')}>{l('نسيت كلمة المرور؟', 'Forgot your password?')}</button>
+              <button type="button" className="link" onClick={() => switchTo('signUp')}>{l('ليس لديك حساب؟ أنشئ حساباً', "No account? Create one")}</button>
             </>
           )}
-          {mode === 'signUp' && (
-            <span>
-              {t.haveAccount} <button type="button" className="link" onClick={() => switchTo('signIn')}>{t.signIn}</button>
-            </span>
-          )}
-          {mode === 'reset' && (
-            <button type="button" className="link" onClick={() => switchTo('signIn')}>{t.backToSignIn}</button>
-          )}
+          {mode !== 'signIn' && <button type="button" className="link" onClick={() => switchTo('signIn')}>{l('لديك حساب؟ سجّل الدخول', 'Have an account? Sign in')}</button>}
         </div>
       </form>
     </div>
   )
 }
 
-// Shown after the user opens a password-reset link (Supabase signs them in for this one purpose).
-export function NewPassword({ t, onDone }: { t: T; onDone: () => void }) {
+export function NewPassword({ onDone }: { onDone: () => void }) {
+  const { l } = useI18n()
   const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<AppError | null>(null)
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    setError(null)
-    const { error } = await supabase.auth.updateUser({ password })
-    setBusy(false)
-    if (error) setError(error)
-    else onDone()
-  }
-
+  const a = useAction()
   return (
-    <form className="card narrow" onSubmit={submit}>
-      <h2>{t.newPassword}</h2>
+    <form className="card narrow" onSubmit={async (e) => { e.preventDefault(); if (await a.run(() => supabase.auth.updateUser({ password }))) onDone() }}>
+      <h2>{l('كلمة المرور الجديدة', 'New password')}</h2>
       <label>
-        {t.newPassword}
-        <input
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={8}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          aria-describedby="new-pw-hint"
-        />
-        <small id="new-pw-hint">{t.passwordHint}</small>
+        {l('كلمة المرور الجديدة', 'New password')}
+        <input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
-      {error && <p className="msg error" role="alert">{errorText(t, error)}</p>}
-      <button type="submit" className="primary" disabled={busy}>{busy ? t.saving : t.savePassword}</button>
+      <Msg error={a.error} />
+      <button type="submit" className="primary" disabled={a.busy}>{l('حفظ', 'Save')}</button>
     </form>
   )
 }
