@@ -16,7 +16,7 @@ Working now:
 | Part | Choice |
 |------|--------|
 | Frontend | React + TypeScript + Vite, plain CSS (no UI library) |
-| Backend | Supabase project `amal` (`ajriwxbkkerejfpmsbzx`, eu-central-1): Postgres, Auth, RLS |
+| Backend | Supabase project on the amalcommunity0-ux account (`guslxxsilwsqdimcgswx`, eu-west-1): Postgres, Auth, RLS |
 | Hosting | Cloudflare Worker serving static assets (`wrangler.jsonc`), security headers in `public/_headers` |
 | CI/CD | GitHub Actions (`.github/workflows/ci.yml`) |
 
@@ -34,7 +34,7 @@ The browser only ever holds the Supabase **publishable** key. Every row is prote
 ```sh
 npm install
 # .env.local (git-ignored):
-#   VITE_SUPABASE_URL=https://ajriwxbkkerejfpmsbzx.supabase.co
+#   VITE_SUPABASE_URL=https://guslxxsilwsqdimcgswx.supabase.co
 #   VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 npm run dev
 ```
@@ -56,7 +56,7 @@ GitHub configuration it relies on:
 
 ### Database migrations
 
-Migrations live in `supabase/migrations`. CI tests them on a throwaway database but does **not** apply them to production. Apply each new one to production with `supabase link --project-ref ajriwxbkkerejfpmsbzx && supabase db push` after its PR is merged.
+Migrations live in `supabase/migrations`. CI tests them on a throwaway database but does **not** apply them to production. Apply each new one to production with `supabase link --project-ref guslxxsilwsqdimcgswx && supabase db push` after its PR is merged.
 
 ## Roadmap
 
