@@ -6,7 +6,7 @@ import type { Content, Progress } from './lib.ts'
 const item = (id: string, skills: string[], extra: Partial<Content> = {}): Content => ({
   id, kind: 'game', category: 'social', skills, emoji: '⭐', title_ar: id, title_en: id, objective_ar: '', objective_en: '',
   body_ar: '', body_en: '', min_age: 3, max_age: 12, difficulty: 1, duration_min: 5, accessibility: [], media_path: null,
-  status: 'published', created_by: null, ...extra,
+  status: 'published', created_by: null, needs: [], ...extra,
 })
 
 test('questionnaire gives practice areas and strengths, ignoring "not sure"', () => {
@@ -47,4 +47,11 @@ test('rewards count stars, streak and badges', () => {
   assert.equal(r.streak, 3)
   assert.equal(r.minutes, 6)
   assert.deepEqual(r.badges, ['first', 'streak3'])
+})
+
+test('plan prefers activities designed for the needs the parent chose', () => {
+  const content = [item('a', ['x']), item('b', ['x']), item('calm', ['x'], { needs: ['autism'] }), item('d', ['x']), item('e', ['x'])]
+  const plan = buildPlan({ content, age: 6, level: 1, profile: { practice: [], strengths: [] }, interests: [], progress: [], needs: ['autism'], seed: 'w1' })
+  assert.equal(plan[0].content_id, 'calm')
+  assert.equal(plan[0].reason, 'fits:autism')
 })

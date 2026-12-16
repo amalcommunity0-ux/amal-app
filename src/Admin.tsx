@@ -12,7 +12,7 @@ export function Admin({ tab }: { tab: string }) {
   const me = useMe()
   const admin = hasRole(me, 'admin')
   const tabs: [string, string][] = admin
-    ? [['overview', l('نظرة عامة', 'Overview')], ['pros', l('المتخصصون', 'Professionals')], ['orgs', l('الأماكن', 'Places')], ['content', l('المحتوى', 'Content')],
+    ? [['overview', l('نظرة عامة', 'Overview')], ['pros', l('المتخصصون', 'Professionals')], ['orgs', l('الأماكن', 'Places')], ['claims', l('طلبات الإدارة', 'Page claims')], ['content', l('المحتوى', 'Content')],
        ['reports', l('البلاغات', 'Reports')], ['events', l('الفعاليات والإعلانات', 'Events & news')], ['roles', l('الأدوار', 'Roles')], ['audit', l('سجل التدقيق', 'Audit log')]]
     : [['reports', l('البلاغات', 'Reports')]]
   const active = admin ? tab : 'reports'
@@ -22,6 +22,7 @@ export function Admin({ tab }: { tab: string }) {
       {active === 'overview' && <Overview />}
       {active === 'pros' && <ProQueue />}
       {active === 'orgs' && <OrgQueue />}
+      {active === 'claims' && <Claims />}
       {active === 'content' && <ContentQueue />}
       {active === 'reports' && <Reports />}
       {active === 'events' && <EventsAdmin />}
@@ -62,6 +63,7 @@ function Overview() {
 function ProQueue() {
   const { l, lang } = useI18n()
   const [status, setStatus] = useState('pending')
+  const [until, setUntil] = useState(() => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return d.toISOString().slice(0, 10) })
   const list = useLoad<Pro[]>(() => supabase.from('professionals').select('*').eq('status', status).order('created_at'), [status])
   return (
     <>
@@ -71,12 +73,13 @@ function ProQueue() {
       {!list.data ? <Loading /> : list.data.length === 0 ? <Empty>{l('لا يوجد.', 'None.')}</Empty> : (
         <ul className="plain">{list.data.map((p) => (
           <li key={p.id} className="card">
-            <h3>{p.full_name} <Badge status={p.status} /></h3>
+            <h3>{p.full_name} <Badge status={p.status} />{p.verified_until && <span className="muted small"> · {l('حتى', 'until')} {fmtDate(p.verified_until, lang)}</span>}</h3>
             <p>{optLabel(PROFESSIONS, p.profession, lang)} · {p.specialization} · {optLabel(GOVERNORATES, p.governorate, lang)} {p.city}</p>
             <p><strong>{l('الترخيص', 'License')}:</strong> {p.license_number || '—'} · <strong>{l('الخبرة', 'Experience')}:</strong> {p.experience_years ?? '—'} · <strong>{l('مكان العمل', 'Workplace')}:</strong> {p.workplace || '—'}</p>
             <p className="pre">{p.qualifications}</p>
             <Credentials userId={p.user_id} />
-            <Decide statuses={['verified', 'needs_info', 'rejected', 'suspended']} onDecide={(s, note) => supabase.rpc('review_professional', { p_id: p.id, p_status: s, p_note: note })} onDone={list.reload} />
+            <label className="small">{l('التوثيق صالح حتى (أعد المراجعة بعدها)', 'Verification valid until (re-check after)')} <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} /></label>
+            <Decide statuses={['verified', 'needs_info', 'rejected', 'suspended']} onDecide={(s, note) => supabase.rpc('review_professional', { p_id: p.id, p_status: s, p_note: note, p_until: s === 'verified' && until ? until : null })} onDone={list.reload} />
           </li>
         ))}</ul>
       )}
@@ -232,17 +235,35 @@ function Roles() {
   const [q, setQ] = useState('')
   const people = useLoad<{ id: string; display_name: string }[]>(() => supabase.from('profiles').select('id, display_name').ilike('display_name', `%${q}%`).limit(30), [q])
   const roles = useLoad<{ user_id: string; role: string }[]>(() => supabase.from('user_roles').select('user_id, role'), [])
+  const susp = useLoad<{ user_id: string; reason: string; until: string | null }[]>(() => supabase.from('user_suspensions').select('user_id, reason, until'), [])
   const a = useAction()
+  const { lang } = useI18n()
+  const suspended = (u: string) => (susp.data ?? []).find((x) => x.user_id === u && (!x.until || x.until > new Date().toISOString()))
+  async function suspend(u: string, name: string) {
+    const reason = window.prompt(l(`سبب إيقاف ${name || 'العضو'} عن النشر والمراسلة:`, `Reason for stopping ${name || 'this member'} from posting and messaging:`))
+    if (!reason?.trim()) return
+    const days = window.prompt(l('عدد الأيام (اتركه فارغاً لإيقاف دائم):', 'Number of days (leave empty for no end date):'), '7')
+    if (days === null) return
+    const n = days.trim() === '' ? null : Math.max(1, Math.min(3650, Math.round(Number(days)) || 7))
+    await a.run(() => supabase.rpc('set_suspension', { p_user: u, p_reason: reason.trim(), p_days: n }))
+    susp.reload()
+  }
   const has = (u: string, r: string) => (roles.data ?? []).some((x) => x.user_id === u && x.role === r)
   return (
     <div className="card">
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={l('ابحث بالاسم', 'Search by name')} aria-label={l('بحث', 'Search')} />
       <Msg error={a.error} />
       <table className="table">
-        <thead><tr><th>{l('الاسم', 'Name')}</th><th>admin</th><th>moderator</th><th>content_creator</th></tr></thead>
+        <thead><tr><th>{l('الاسم', 'Name')}</th><th>admin</th><th>moderator</th><th>content_creator</th><th>{l('الإيقاف', 'Suspension')}</th></tr></thead>
         <tbody>{(people.data ?? []).map((p) => (
           <tr key={p.id}><td>{p.display_name || <span className="muted">{p.id.slice(0, 8)}</span>}</td>
             {['admin', 'moderator', 'content_creator'].map((r) => <td key={r}><input type="checkbox" aria-label={`${p.display_name} ${r}`} checked={has(p.id, r)} onChange={async (e) => { await a.run(() => supabase.rpc('set_user_role', { p_user: p.id, p_role: r, p_on: e.target.checked })); roles.reload() }} /></td>)}
+            <td>{suspended(p.id) ? (
+              <>
+                <span className="badge bad" title={suspended(p.id)!.reason}>{l('موقوف', 'Suspended')}{suspended(p.id)!.until && ` · ${fmtDate(suspended(p.id)!.until!, lang)}`}</span>{' '}
+                <button type="button" className="link" disabled={a.busy} onClick={async () => { await a.run(() => supabase.rpc('set_suspension', { p_user: p.id, p_reason: '', p_days: 0 })); susp.reload() }}>{l('رفع الإيقاف', 'Lift')}</button>
+              </>
+            ) : <button type="button" className="link" disabled={a.busy} onClick={() => suspend(p.id, p.display_name)}>⛔ {l('إيقاف', 'Suspend')}</button>}</td>
           </tr>
         ))}</tbody>
       </table>
@@ -257,5 +278,29 @@ function Audit() {
     <table className="table">
       <tbody>{log.data.map((x) => <tr key={x.id}><td>{fmtDate(x.created_at, lang, true)}</td><td>{x.action}</td><td>{x.target_type}</td><td><code>{x.target_id.slice(0, 12)}</code></td><td><code>{x.actor_id?.slice(0, 8)}</code></td></tr>)}</tbody>
     </table>
+  )
+}
+
+function Claims() {
+  const { l } = useI18n()
+  const claims = useLoad<{ id: number; org_id: string; user_id: string; job_title: string; note: string; created_at: string; organizations: { name: string } | null }[]>(
+    () => supabase.from('org_claims').select('id, org_id, user_id, job_title, note, created_at, organizations(name)').eq('status', 'pending').order('created_at'), [])
+  const a = useAction()
+  if (!claims.data) return <Loading />
+  if (!claims.data.length) return <Empty>{l('لا توجد طلبات.', 'No requests.')}</Empty>
+  return (
+    <ul className="plain">{claims.data.map((c) => (
+      <li key={c.id} className="card">
+        <h3><a href={`#/places/${c.org_id}`}>{c.organizations?.name}</a></h3>
+        <p><strong>{l('الوظيفة', 'Role')}:</strong> {c.job_title} · <code>{c.user_id.slice(0, 8)}</code></p>
+        {c.note && <p className="pre">{c.note}</p>}
+        <p className="muted small">{l('تحقق من الشخص عبر وسيلة مستقلة (رقم المكان الرسمي) قبل الموافقة.', "Check the person through an independent channel (the place's official number) before approving.")}</p>
+        <div className="form-actions">
+          <button type="button" className="primary" disabled={a.busy} onClick={async () => { if (await a.run(() => supabase.rpc('review_claim', { p_id: c.id, p_approve: true }))) claims.reload() }}>{l('موافقة', 'Approve')}</button>
+          <button type="button" className="secondary" disabled={a.busy} onClick={async () => { if (await a.run(() => supabase.rpc('review_claim', { p_id: c.id, p_approve: false }))) claims.reload() }}>{l('رفض', 'Reject')}</button>
+        </div>
+        <Msg error={a.error} />
+      </li>
+    ))}</ul>
   )
 }

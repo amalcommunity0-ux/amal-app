@@ -1,7 +1,9 @@
-import { useState } from 'react'
 import { supabase } from './supabase.ts'
 import { useI18n } from './lib.ts'
 import { Msg, useAction } from './ui.tsx'
+import { Mascot } from './Mascot.tsx'
+import { NEEDS, NEED_EMOJI } from './data.ts'
+import { PROGRAMS } from './Site.tsx'
 
 export function GuestButton({ className = 'primary big' }: { className?: string }) {
   const { l } = useI18n()
@@ -18,14 +20,16 @@ export function GuestButton({ className = 'primary big' }: { className?: string 
 
 export function Intro() {
   const { l } = useI18n()
-  const [needs] = useState(() => [
-    ['🧩', 'التوحد', 'Autism'],
-    ['⚡', 'فرط الحركة وتشتت الانتباه', 'ADHD'],
-    ['💛', 'متلازمة داون', 'Down syndrome'],
-    ['🗣️', 'صعوبات النطق واللغة', 'Speech & language'],
-    ['🌱', 'تأخر النمو', 'Developmental delays'],
-    ['📖', 'صعوبات التعلم', 'Learning difficulties'],
-  ])
+  const inside: [string, string, string, string, string][] = [
+    ['🎬', 'فيديوهات تعليمية', 'Learning videos', 'مشاهد متحركة مع راوٍ: التحية، المشاعر، غسل اليدين، العد.', 'Animated, narrated scenes: greetings, feelings, handwashing, counting.'],
+    ['🎮', 'ألعاب بثلاثة مستويات', 'Games with 3 levels', 'مشاعر، عدّ، حروف، ذاكرة، انتباه وتحكم في الاندفاع.', 'Feelings, counting, letters, memory, attention and impulse control.'],
+    ['🧩', 'ألغاز وبازل', 'Puzzles', 'بازل صور، متاهات جديدة كل مرة، طابق الظل، ما الناقص؟', "Jigsaws, a new maze every time, shadow match, what's missing?"],
+    ['📖', 'قصص اجتماعية', 'Social stories', 'تهيئة لمواقف حقيقية: الطبيب، قص الشعر، المدرسة الجديدة.', 'Getting ready for real situations: the doctor, a haircut, a new school.'],
+    ['🎵', 'أغاني', 'Songs', 'ألحان أصلية للتحية والعد والترتيب وغسل اليدين.', 'Original tunes for greetings, counting, tidying and handwashing.'],
+    ['🗣️', 'تدريب النطق', 'Speech practice', '«قلها معي» مع نصائح لولي الأمر، ولوحة تواصل تنطق.', '"Say it with me" with tips for grown-ups, and a talking picture board.'],
+    ['✍️', 'تتبّع وكتابة', 'Tracing and writing', 'تتبّع الحروف والأرقام والأشكال بالإصبع.', 'Trace letters, numbers and shapes with a finger.'],
+    ['📅', 'أدوات يومية', 'Everyday tools', 'جدول مصوّر، أولاً-ثم، مؤقت، ركن الهدوء، لوحة مكافأة.', 'Picture schedule, first–then, timer, calm corner, reward board.'],
+  ]
 
   return (
     <main className="intro">
@@ -33,7 +37,10 @@ export function Intro() {
         <div className="bubbles" aria-hidden="true">
           <span className="b1" /><span className="b2" /><span className="b3" /><span className="b4" /><span className="b5" />
         </div>
-        <img src="/amal-logo.jpg" alt="Amal" className="hero-logo" width="420" height="254" />
+        <div className="hero-art">
+          <img src="/amal-logo.jpg" alt="Amal" className="hero-logo" width="420" height="254" />
+          <Mascot mood="wave" size={130} className="hero-mascot" />
+        </div>
         <h1>{l('لكل طفل طريقة لينمو', 'Every child has a way to grow')}</h1>
         <p className="lead">
           {l(
@@ -49,13 +56,37 @@ export function Intro() {
         <p className="muted small">{l('بدون بريد إلكتروني أو رقم هاتف للتجربة.', 'No email or phone number needed to try it.')}</p>
       </section>
 
+      <section className="intro-section intro-video">
+        <video src="/amal-intro.mp4" controls preload="metadata" playsInline width="270" height="480" aria-label={l('فيديو تعريفي بأمل', 'AMAL intro video')} />
+        <div>
+          <h2>{l('تعرّف على أمل في ١٠ ثوانٍ', 'Meet AMAL in 10 seconds')}</h2>
+          <p>{l('أمل يجمع الطفل والأسرة والمتخصص والمدرسة في مكان واحد آمن، بالعربية والإنجليزية.', 'AMAL brings the child, the family, the specialist and the school together in one safe place, in Arabic and English.')}</p>
+        </div>
+      </section>
+
       <section className="intro-section">
         <h2>{l('نرى الطفل قبل التشخيص', 'We see the child before the diagnosis')}</h2>
-        <p className="muted">{l('أمل مصمم لدعم الأطفال مع:', 'AMAL is designed to support children with:')}</p>
-        <ul className="chips">
-          {needs.map(([e, ar, en]) => <li key={en}><span aria-hidden="true">{e}</span> {l(ar, en)}</li>)}
-        </ul>
-        <p>{l('…وأي احتياج تعليمي آخر. نبني على نقاط قوة طفلك واهتماماته، وليس على التصنيفات.', "…and any other learning need. We build on your child's strengths and interests, not on labels.")}</p>
+        <p className="muted">{l('برامج مصممة لكل احتياج، بأعمار ومستويات مختلفة:', 'Programmes designed for each need, across ages and levels:')}</p>
+        <div className="program-grid">
+          {NEEDS.map(([k, ar, en]) => (
+            <a key={k} href={`#/programs/${k}`} className={`card program p-${k}`}>
+              <span className="feature-emoji" aria-hidden="true">{NEED_EMOJI[k]}</span>
+              <h3>{l(ar, en)}</h3>
+              <p className="small">{l(...PROGRAMS[k].focus)}</p>
+            </a>
+          ))}
+        </div>
+        <p>{l('…وتأخر النمو وأي احتياج تعليمي آخر. نبني على نقاط قوة طفلك واهتماماته، وليس على التصنيفات.', "…plus developmental delays and any other learning need. We build on your child's strengths and interests, not on labels.")}</p>
+      </section>
+
+      <section className="intro-section">
+        <h2>{l('ماذا يوجد داخل أمل؟', "What's inside AMAL?")}</h2>
+        <div className="grid4 inside-grid">
+          {inside.map(([e, ar, en, dar, den]) => (
+            <article key={en} className="card inside-card"><span className="feature-emoji" aria-hidden="true">{e}</span><h3>{l(ar, en)}</h3><p>{l(dar, den)}</p></article>
+          ))}
+        </div>
+        <p className="center"><span className="badge">{l('من ٢ إلى ١٢ سنة', 'Ages 2 to 12')}</span> <span className="badge">⭐ ⭐⭐ ⭐⭐⭐ {l('٣ مستويات', '3 levels')}</span> <span className="badge">{l('عربي وإنجليزي', 'Arabic and English')}</span> <a href="#/programs">{l('كل البرامج ←', 'All programmes →')}</a></p>
       </section>
 
       <section className="intro-section">
@@ -75,11 +106,13 @@ export function Intro() {
             <span className="feature-emoji" aria-hidden="true">🩺</span>
             <h3>{l('للمتخصصين', 'Professionals')}</h3>
             <p>{l('دليل موثّق، مواعيد، رسائل، وواجبات منزلية — فقط بإذن الأسرة.', 'A verified directory, appointments, messages and home assignments, only with the family’s permission.')}</p>
+            <a href="#/for-pros">{l('للأطباء والمتخصصين ←', 'For doctors and specialists →')}</a>
           </article>
           <article className="card feature schools">
             <span className="feature-emoji" aria-hidden="true">🏫</span>
             <h3>{l('للمدارس والمراكز', 'Schools & centers')}</h3>
             <p>{l('دليل للمدارس الدامجة ومراكز التخاطب والتأهيل في كل محافظات مصر.', 'A directory of inclusive schools, speech and rehabilitation centers across Egypt.')}</p>
+            <a href="#/for-schools">{l('للمدارس والمراكز ←', 'For schools and centres →')}</a>
           </article>
         </div>
       </section>
@@ -100,7 +133,7 @@ export function Intro() {
           <li><span aria-hidden="true">🐢</span> {l('حركة هادئة أو بدون حركة', 'Calm motion, or none at all')}</li>
           <li><span aria-hidden="true">🔠</span> {l('خط كبير عند الحاجة', 'Large text when needed')}</li>
           <li><span aria-hidden="true">🗣️</span> {l('لوحة تواصل بالصور تنطق الكلمات', 'A picture board that speaks the words')}</li>
-          <li><span aria-hidden="true">⏳</span> {l('بدون وقت محدد ولا أصوات خطأ', 'No timers and no "wrong" sounds')}</li>
+          <li><span aria-hidden="true">⏳</span> {l('بدون ضغط وقت ولا أصوات خطأ', 'No time pressure and no "wrong" sounds')}</li>
           <li><span aria-hidden="true">📴</span> {l('الأنشطة تعمل بدون إنترنت', 'Activities work offline')}</li>
         </ul>
       </section>

@@ -15,7 +15,9 @@ export const GOVERNORATES: Opt[] = [
 
 export const PROFESSIONS: Opt[] = [
   ['pediatrician', 'طبيب أطفال', 'Pediatrician'],
-  ['developmental', 'أخصائي نمو وتطور', 'Developmental specialist'],
+  ['developmental', 'طبيب نمو وتطور الطفل', 'Developmental paediatrician'],
+  ['psychiatrist', 'طبيب نفسي للأطفال', 'Child psychiatrist'],
+  ['neurologist', 'طبيب مخ وأعصاب أطفال', 'Paediatric neurologist'],
   ['speech', 'أخصائي تخاطب ولغة', 'Speech and language therapist'],
   ['occupational', 'أخصائي علاج وظيفي', 'Occupational therapist'],
   ['psychologist', 'أخصائي نفسي للأطفال', 'Child psychologist'],
@@ -24,7 +26,8 @@ export const PROFESSIONS: Opt[] = [
   ['physio', 'أخصائي علاج طبيعي', 'Physiotherapist'],
   ['other', 'تخصص آخر', 'Other qualified professional'],
 ]
-export const DOCTOR_PROFESSIONS = ['pediatrician', 'developmental']
+export const DOCTOR_PROFESSIONS = ['pediatrician', 'developmental', 'psychiatrist', 'neurologist']
+export const EDUCATOR_PROFESSIONS = ['special_ed']
 
 export const ORG_KINDS: Opt[] = [
   ['inclusive_school', 'مدرسة دامجة', 'Inclusive school'],
@@ -43,12 +46,6 @@ export const CATEGORIES: Opt[] = [
   ['motor', 'المهارات الحركية', 'Motor skills'],
   ['daily_living', 'مهارات الحياة اليومية', 'Daily living'],
   ['cognitive', 'التفكير والذاكرة', 'Thinking & memory'],
-]
-
-export const KINDS: Opt[] = [
-  ['game', 'لعبة', 'Game'], ['story', 'قصة', 'Story'], ['routine', 'جدول مصوّر', 'Visual schedule'],
-  ['activity', 'نشاط مع ولي الأمر', 'Activity with a parent'], ['video', 'فيديو / صوت', 'Video / audio'],
-  ['worksheet', 'ورقة عمل', 'Worksheet'], ['flashcards', 'بطاقات', 'Flashcards'], ['quiz', 'اختبار قصير', 'Quiz'],
 ]
 
 export const ACCESSIBILITY: Opt[] = [
@@ -114,6 +111,18 @@ export const QUESTIONS: Question[] = [
 export const PATHWAYS: Opt[] = [
   ['autism', 'التوحد', 'Autism'], ['adhd', 'فرط الحركة وتشتت الانتباه', 'ADHD'],
   ['down', 'متلازمة داون', 'Down syndrome'], ['speech', 'صعوبات النطق واللغة', 'Speech and language difficulties'],
+]
+
+// Support focus a parent can pick (a learning profile, not a diagnosis). 'learning' = reading, writing and maths difficulties.
+export const NEEDS: Opt[] = [...PATHWAYS, ['learning', 'صعوبات التعلم (قراءة، كتابة، حساب)', 'Learning difficulties (reading, writing, maths)']]
+export const NEED_EMOJI: Record<string, string> = { autism: '🧩', adhd: '⚡', down: '💛', speech: '🗣️', learning: '📚' }
+
+export const KINDS: Opt[] = [
+  ['animated', 'فيديوهات تعليمية', 'Learning videos'], ['game', 'ألعاب', 'Games'], ['puzzle', 'ألغاز وبازل', 'Puzzles'],
+  ['story', 'قصص اجتماعية', 'Social stories'], ['song', 'أغاني', 'Songs'], ['lesson', 'دروس تفاعلية', 'Interactive lessons'],
+  ['speech', 'تدريب النطق', 'Speech practice'], ['flashcards', 'بطاقات', 'Flashcards'], ['quiz', 'أسئلة', 'Quizzes'],
+  ['routine', 'روتين مصوّر', 'Picture routines'], ['activity', 'أنشطة مع الكبار', 'Activities with a grown-up'],
+  ['worksheet', 'أوراق للطباعة', 'Printable worksheets'], ['video', 'فيديوهات مرفوعة', 'Uploaded videos'],
 ]
 
 export const ANSWERS: Opt[] = [

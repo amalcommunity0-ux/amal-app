@@ -4,6 +4,7 @@ import { supabase } from './supabase.ts'
 import { I18n, flushProgressQueue, useI18n, useRoute, type L, type Lang } from './lib.ts'
 import { MeCtx, hasRole, type Me } from './me.ts'
 import { Intro } from './Intro.tsx'
+import { SiteNav, SitePage } from './Site.tsx'
 import { Auth, NewPassword } from './Auth.tsx'
 import { Home } from './Home.tsx'
 import { ChildForm } from './ChildForm.tsx'
@@ -19,6 +20,7 @@ import { Notifications } from './Notifications.tsx'
 import { Admin } from './Admin.tsx'
 import { Studio } from './Studio.tsx'
 import { Account } from './Account.tsx'
+import { MfaGate } from './Mfa.tsx'
 
 export default function App() {
   // Arabic first; switching language only re-renders, so the page and anything typed stay put.
@@ -29,6 +31,7 @@ export default function App() {
   const [me, setMe] = useState<Me | null>(null)
   const [meTick, setMeTick] = useState(0)
   const [unread, setUnread] = useState(0)
+  const [mfaNeeded, setMfaNeeded] = useState(false)
   const route = useRoute()
   const l: L = (ar, en) => (lang === 'ar' ? ar : en)
 
@@ -58,6 +61,13 @@ export default function App() {
   }, [])
 
   const uid = session?.user.id
+  // a user with two-step sign-in must enter a code before the app opens
+  const token = session?.access_token
+  useEffect(() => {
+    if (!token) return setMfaNeeded(false)
+    supabase.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => setMfaNeeded(!!data && data.nextLevel === 'aal2' && data.currentLevel !== 'aal2'))
+  }, [token])
+
   useEffect(() => {
     if (!uid) return setMe(null)
     Promise.all([
@@ -102,6 +112,7 @@ export default function App() {
   let body: ReactNode
   if (!ready || (session && !me)) body = <main><p role="status">{l('جارٍ التحميل…', 'Loading…')}</p></main>
   else if (recovering) body = <main><NewPassword onDone={() => setRecovering(false)} /></main>
+  else if (session && mfaNeeded) body = <><Header langButton={langButton} /><MfaGate onDone={() => setMfaNeeded(false)} /></>
   else if (!session || !me) {
     body =
       route[0] === 'login' || route[0] === 'signup' ? (
@@ -112,7 +123,8 @@ export default function App() {
       ) : (
         <>
           <Header langButton={langButton} />
-          <Intro />
+          {SITE.includes(route[0]) ? <main><SitePage page={route[0]} sub={route[1]} signedIn={false} /></main> : <Intro />}
+          <Footer />
         </>
       )
   } else if (route[0] === 'kids' && route[1]) {
@@ -124,10 +136,7 @@ export default function App() {
         <main>
           <Routes route={route} me={me} />
         </main>
-        <footer className="footer no-print">
-          <p>{l('أمل · لكل طفل طريقة لينمو', 'AMAL · Every child has a way to grow')}</p>
-          <p className="muted">{l('أمل منصة تعليمية وليست بديلاً عن التشخيص أو العلاج الطبي.', 'AMAL is an educational platform, not a substitute for medical diagnosis or treatment.')}</p>
-        </footer>
+        <Footer />
       </>
     )
   }
@@ -139,8 +148,24 @@ export default function App() {
   )
 }
 
+const SITE = ['programs', 'for-pros', 'for-schools', 'guide', 'faq']
+
+function Footer() {
+  const { l } = useI18n()
+  return (
+    <footer className="footer no-print">
+      <nav className="footer-links" aria-label={l('روابط', 'Links')}>
+        <a href="#/programs">{l('البرامج', 'Programmes')}</a> · <a href="#/for-pros">{l('للمتخصصين', 'For specialists')}</a> · <a href="#/for-schools">{l('للمدارس', 'For schools')}</a> · <a href="#/guide">{l('من أستشير؟', 'Who should I see?')}</a> · <a href="#/faq">{l('أسئلة شائعة', 'FAQ')}</a>
+      </nav>
+      <p>{l('أمل · لكل طفل طريقة لينمو', 'AMAL · Every child has a way to grow')}</p>
+      <p className="muted">{l('أمل منصة تعليمية وليست بديلاً عن التشخيص أو العلاج الطبي.', 'AMAL is an educational platform, not a substitute for medical diagnosis or treatment.')}</p>
+    </footer>
+  )
+}
+
 function Routes({ route, me }: { route: string[]; me: Me }) {
   const [a, b, c] = route
+  if (SITE.includes(a)) return <SitePage page={a} sub={b} signedIn />
   switch (a) {
     case 'child-new': return <ChildForm />
     case 'child': return <ChildPage id={b} tab={c ?? 'plan'} />
@@ -200,6 +225,7 @@ function Header({ langButton, me, unread = 0 }: { langButton: ReactNode; me?: Me
           {hasRole(me, 'moderator') && <a href="#/admin">🛡️ {l('الإدارة', 'Admin')}</a>}
         </nav>
       )}
+      {!me && <SiteNav />}
     </header>
   )
 }

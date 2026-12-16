@@ -3,12 +3,13 @@ import { supabase } from './supabase.ts'
 import { go, useI18n, useLoad } from './lib.ts'
 import { useMe } from './me.ts'
 import { Msg, Page, useAction } from './ui.tsx'
+import { MfaSettings } from './Mfa.tsx'
 
 const KINDS: [string, string, string][] = [['message', 'الرسائل', 'Messages'], ['appointment', 'المواعيد', 'Appointments'], ['assignment', 'الواجبات', 'Assignments'], ['reply', 'الردود في المجتمع', 'Community replies']]
 // everything the user can read about themselves; RLS already limits each table to their own rows
 const EXPORT_TABLES = ['profiles', 'child_profiles', 'assessments', 'child_progress', 'parent_observations', 'weekly_plans', 'board_cards', 'child_guardians',
   'child_access_grants', 'assignments', 'community_posts', 'comments', 'saved_posts', 'group_follows', 'conversations', 'messages', 'appointments',
-  'reviews', 'notifications', 'event_registrations', 'professionals', 'organizations', 'blocks']
+  'reviews', 'notifications', 'event_registrations', 'professionals', 'organizations', 'blocks', 'child_goals', 'org_claims']
 
 export function Account() {
   const { l } = useI18n()
@@ -70,6 +71,7 @@ function AccountInner({ initial }: { initial: { display_name: string; notify: Re
           <button type="submit" className="primary" disabled={inv.busy}>{l('انضم', 'Join')}</button>
         </form>
 
+        {!me.anon && <MfaSettings />}
         <section className="card">
           <h2>🔒 {l('بياناتك', 'Your data')}</h2>
           <p className="muted">{l('يمكنك تنزيل نسخة من كل بياناتك أو حذف حسابك في أي وقت.', 'You can download a copy of all your data or delete your account at any time.')}</p>

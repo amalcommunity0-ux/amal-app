@@ -84,8 +84,16 @@ export function speak(text: string, lang: Lang) {
 }
 
 // ---------------------------------------------------------------- shared row types
-export type Settings = { sound: boolean; motion: boolean; big_text: boolean; level: 1 | 2 | 3 }
-export const DEFAULT_SETTINGS: Settings = { sound: true, motion: true, big_text: false, level: 1 }
+export type Settings = {
+  sound: boolean; motion: boolean; big_text: boolean; level: 1 | 2 | 3
+  rewards?: boolean // stars and celebrations (parent control)
+  needs?: string[] // support focus chosen by the parent
+  avatar?: string
+  favorites?: string[]
+  schedule?: { emoji: string; label: string }[]
+  tokens?: { goal: number; reward: string; count: number }
+}
+export const DEFAULT_SETTINGS: Settings = { sound: true, motion: true, big_text: false, level: 1, rewards: true }
 
 export type Child = {
   id: string
@@ -105,7 +113,7 @@ export const CHILD_COLUMNS =
 
 export type Content = {
   id: string
-  kind: 'game' | 'story' | 'routine' | 'activity' | 'video' | 'worksheet' | 'flashcards' | 'quiz'
+  kind: 'game' | 'puzzle' | 'story' | 'animated' | 'song' | 'lesson' | 'speech' | 'routine' | 'activity' | 'video' | 'worksheet' | 'flashcards' | 'quiz'
   category: 'language' | 'math' | 'social' | 'motor' | 'daily_living' | 'cognitive'
   skills: string[]
   emoji: string
@@ -123,6 +131,7 @@ export type Content = {
   media_path: string | null
   status: 'in_review' | 'published' | 'rejected'
   created_by: string | null
+  needs: string[]
 }
 
 export type Progress = { id?: number; child_id: string; content_id: string; stars: number; seconds: number; completed_at: string }

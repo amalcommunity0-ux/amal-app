@@ -1,6 +1,25 @@
 import { useState, type ReactNode } from 'react'
 import { errorText, useI18n, type AppError } from './lib.ts'
 import type { Opt } from './data.ts'
+import { supabase } from './supabase.ts'
+
+// Private files open through a signed link that expires after 10 minutes.
+export function FileLink({ bucket, path, children }: { bucket: string; path: string; children: ReactNode }) {
+  const [err, setErr] = useState<AppError | null>(null)
+  async function open() {
+    const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 600)
+    if (error) return setErr(error)
+    window.open(data.signedUrl, '_blank', 'noopener')
+  }
+  return <><button type="button" className="link" onClick={open}>{children}</button><Msg error={err} /></>
+}
+
+// Upload a file under the user's own folder; returns the stored path.
+export async function uploadOwn(bucket: string, uid: string, file: File): Promise<{ path: string | null; error: AppError | null }> {
+  const path = `${uid}/${Date.now()}-${file.name.replace(/[^\w.-]+/g, '_').slice(-60)}`
+  const { error } = await supabase.storage.from(bucket).upload(path, file)
+  return { path: error ? null : path, error }
+}
 
 export function Msg({ error, ok }: { error?: AppError | null; ok?: string | null }) {
   const { l } = useI18n()
