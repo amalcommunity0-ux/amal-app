@@ -8,27 +8,31 @@ Anyone can try it with **"Try AMAL now as a guest"**: no email and no phone numb
 
 | Area | What works |
 |------|-----------|
-| Intro | Landing page for families of children with autism, ADHD, Down syndrome, speech and learning needs; logo theme |
+| Website | Intro with the "Amal" mascot and the 10-second intro video, programme pages per need (autism, ADHD, Down syndrome, speech, learning difficulties), ages and levels, pages for doctors/specialists and for schools/centres, "Who should I see?" guide, FAQ |
+| Learning programmes | 91 original activities, each tagged with the needs it was designed for, an age range and a level: 12 narrated animated videos (video modelling), 5 songs with tunes played in the browser, 4 "say it with me" speech sets, 6 interactive lessons, 12 social stories, 8 picture routines, 8 activities with a grown-up, 5 flashcard sets, 4 quizzes, 3 worksheets, and 24 games and puzzles with 3 levels each (jigsaws, mazes, shadow match, odd one out, size order, what's missing, catch the star, follow the colours, tracing letters/numbers/shapes, letter sounds…) |
+| Everyday tools | Picture schedule, first–then board, visual timer, calm corner with guided breathing, feelings check-in (saved to the parent's notes), token reward board |
 | Children | Profiles with parental consent, parental controls (sound, motion, large text, difficulty), private emergency card |
 | Questionnaire | 12 areas plus optional autism/ADHD/Down/speech questions; result is "areas to practise" and "strengths". No diagnosis, no scores |
-| Weekly plan | 2 activities a day, each with its reason; parent approves, swaps, adds or removes; kids mode shows approved items only |
-| Kids mode | 24 original activities: 11 games (emotions, counting, add/subtract, letters, listening, shapes & colours, patterns, memory, handwashing order, sentence builder, sorting), stories, visual routines, parent activities, flashcards, quiz, printable worksheet. Read-aloud, no timers, stars, streaks, badges, certificate, hold-to-exit, offline play with sync |
+| Weekly plan | 2 activities a day, each with its reason, preferring activities made for the needs the parent chose; parent approves, swaps, adds or removes; kids mode shows approved items only |
+| Library and goals | Browse everything by need, age, type and area, preview, add to any day; family goals (working/achieved) visible to granted professionals |
+| Kids mode | Avatar, favourites, today's journey, tools, "For me" filter (age and needs), level picker with "next level" after three stars. Read-aloud, no time pressure, stars and badges (parent can turn them off), certificate, hold-to-exit, offline play with sync |
 | Communication board | 18 picture cards plus custom ones, spoken aloud on the device, sentence strip |
 | Progress | Stars, minutes, streak, per-area chart, parent observations, printable/PDF report |
 | Family | Caregiver invite codes (no email), professional access grants (revocable, logged), consent history |
-| Professionals | Application with private credential upload, admin verification, directory with filters, profile with fees and availability, messages (live), appointments (request/confirm/propose/accept/cancel/complete, meeting link, notes), reviews after a completed session, home assignments with parent completion and feedback |
-| Schools & centers | Directory with filters; anyone can suggest a place, admins verify it |
-| Community | 8 groups, follow, posts, comments with replies, likes, save, report, block, moderator hiding, rules |
-| Also | Events & webinars with registration, announcements, resource library with a sibling corner, notifications (live bell, per-type opt-out), data export (JSON), account deletion |
-| Admin | Stats, verification queues (professionals, places, content), reports, events and announcements, roles, audit log; content studio for content creators |
+| Professionals | Doctors (paediatric, developmental, psychiatry, neurology), therapists and educators. Application with private credential upload, profile photo, admin verification with an expiry date, directory with filters, profile with fees and availability, messages (live), appointments (request/confirm/propose/accept/cancel/complete, meeting link, notes), reviews after a completed session, home assignments with parent completion, photo/video evidence and feedback |
+| Schools & centers | Directory with filters and map search links; anyone can suggest a place, admins verify it; staff can ask to manage a verified page and edit its details once approved |
+| Community | 8 groups, follow, posts with an optional photo or short video (poster confirms no child is identifiable), comments with replies, likes, save, report, block, moderator hiding, rules |
+| Also | Events & webinars with registration, announcements, resource library with a sibling corner, notifications (live bell, per-type opt-out), home reminders and a getting-started checklist, two-step sign-in (authenticator app), data export (JSON), account deletion |
+| Admin | Stats, verification queues (professionals, places, content, page claims), reports, events and announcements, roles, suspensions (block posting, messaging and appointments for a set time), audit log; content studio where creators tag content by need |
 
 Every table has Row Level Security; the rules are tested in CI with pgTAP (`supabase/tests`).
 
 ### Not built, on purpose
 
 - **AI features**: need a provider key, a privacy review, and a rule that no child-identifying data leaves the platform.
-- **Payments, Google sign-in, maps, community photos/videos, professional profile photos, MFA screen**: not needed for the demo.
-- **Suspending users** and **claiming an organization page**: need server-side admin code (service role), which this repo deliberately does not hold.
+- **Payments, Google sign-in**: not needed for the demo.
+- **Embedded maps**: places link to an OpenStreetMap search instead, so no third-party scripts run on our pages.
+- **Real doctors, schools and filmed videos**: the directory fills only from real applications an admin verifies; videos are animated scenes built in code, plus the owner's own intro video.
 
 ### Make yourself admin
 

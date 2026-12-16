@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { supabase } from './supabase.ts'
 import { CHILD_COLUMNS, fmtDate, pick, useI18n, useLoad, weekStart, ageInYearsLabel, type Child } from './lib.ts'
 import { useMe } from './me.ts'
@@ -18,6 +19,27 @@ export function Home() {
   const appts = useLoad<{ id: string; starts_at: string; status: string }[]>(
     () => supabase.from('appointments').select('id, starts_at, status').in('status', ['requested', 'confirmed', 'proposed']).gte('starts_at', new Date().toISOString()).order('starts_at').limit(3), [])
 
+  const due = useLoad<{ id: string; title: string; due_date: string | null; child_id: string }[]>(
+    () => {
+      const q = supabase.from('assignments').select('id, title, due_date, child_id').is('completed_at', null).order('due_date', { nullsFirst: false }).limit(5)
+      return me.pro ? q.neq('professional_id', me.pro.id) : q // a professional's own assignments live in their workspace
+    }, [])
+  const assessed = useLoad<{ child_id: string }[]>(() => supabase.from('assessments').select('child_id'), [])
+  const plans = useLoad<{ child_id: string }[]>(() => supabase.from('weekly_plans').select('child_id').eq('week_start', weekStart()), [])
+  const susp = useLoad<{ reason: string; until: string | null } | null>(() => supabase.from('user_suspensions').select('reason, until').eq('user_id', me.id).maybeSingle(), [me.id])
+  const [now] = useState(() => Date.now())
+
+  const suspended = susp.data && (!susp.data.until || new Date(susp.data.until).getTime() > now)
+  const soon = (appts.data ?? []).filter((a) => new Date(a.starts_at).getTime() - now < 48 * 3600 * 1000)
+  const myKids = (kids.data ?? []).filter((c) => c.parent_id === me.id)
+  const first = myKids[0]
+  const steps: [boolean, string, string, string][] = [
+    [myKids.length > 0, 'أضف ملف طفلك', "Add your child's profile", '#/child-new'],
+    [!!first && (assessed.data ?? []).some((x) => x.child_id === first.id), 'أجب عن الاستبيان', 'Answer the questionnaire', first ? `#/child/${first.id}/questionnaire` : '#/child-new'],
+    [!!first && (plans.data ?? []).some((x) => x.child_id === first.id), 'أنشئ خطة هذا الأسبوع', "Create this week's plan", first ? `#/child/${first.id}/plan` : '#/child-new'],
+    [!!first && (week.data ?? []).some((x) => x.child_id === first.id), 'جرّب أول نشاط في وضع الطفل', 'Try a first activity in kids mode', first ? `#/kids/${first.id}` : '#/child-new'],
+  ]
+  const allDone = steps.every((x) => x[0])
   const upcomingEvents = (events.data ?? []).filter((e) => e.events && new Date(e.events.starts_at) > new Date())
   const summary = (id: string) => {
     const rows = (week.data ?? []).filter((r) => r.child_id === id)
@@ -35,6 +57,37 @@ export function Home() {
           {l('أنت تتصفح كضيف. بياناتك محفوظة في هذا المتصفح. ', "You're exploring as a guest. Your data is kept for this browser. ")}
           {!me.name && <a href="#/account">{l('اختر اسماً يظهر في المجتمع', 'Choose a name for the community')}</a>}
         </p>
+      )}
+
+      {suspended && (
+        <p className="msg error" role="alert">
+          ⛔ {l('حسابك موقوف مؤقتاً عن النشر والمراسلة والمواعيد', 'Your account is paused from posting, messaging and appointments')}
+          {susp.data!.until ? l(` حتى ${fmtDate(susp.data!.until, lang)}`, ` until ${fmtDate(susp.data!.until, lang)}`) : ''}.
+          {susp.data!.reason && <> {l('السبب:', 'Reason:')} {susp.data!.reason}</>} {l('يمكنك متابعة تعلم أطفالك بشكل طبيعي.', "You can keep using your children's learning as usual.")}
+        </p>
+      )}
+
+      {kids.data && !allDone && (
+        <section className="card onboarding">
+          <h2>🚀 {l('ابدأ في ٤ خطوات', 'Get started in 4 steps')}</h2>
+          <ol className="checklist">
+            {steps.map(([ok, ar, en, href], i) => (
+              <li key={i} className={ok ? 'done' : ''}>{ok ? '✅' : '⬜'} {ok ? l(ar, en) : <a href={href}>{l(ar, en)}</a>}</li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {(soon.length > 0 || (due.data ?? []).length > 0) && (
+        <section className="card reminders" aria-label={l('تذكيرات', 'Reminders')}>
+          <h2>🔔 {l('تذكيرات', 'Reminders')}</h2>
+          <ul className="plain">
+            {soon.map((a) => <li key={a.id}>📅 <a href="#/appointments">{l('موعد خلال ٤٨ ساعة:', 'Appointment within 48 hours:')} {fmtDate(a.starts_at, lang, true)}</a></li>)}
+            {(due.data ?? []).map((x) => (
+              <li key={x.id}>📋 <a href={`#/child/${x.child_id}/access`}>{x.title}</a>{x.due_date && <span className={`muted small${new Date(x.due_date).getTime() < now ? ' late' : ''}`}> · {l('موعد التسليم', 'due')} {fmtDate(x.due_date, lang)}</span>}</li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {(news.data ?? []).map((n) => (

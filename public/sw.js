@@ -11,7 +11,8 @@ self.addEventListener('activate', (e) => {
 })
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)
-  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return
+  // video is fetched in byte ranges, which the cache cannot store; let the browser handle it
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin || e.request.headers.has('range')) return
   e.respondWith(
     fetch(e.request)
       .then((res) => {

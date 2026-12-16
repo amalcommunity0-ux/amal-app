@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { supabase } from './supabase.ts'
 import { DEFAULT_SETTINGS, go, useI18n, type Child, type Settings } from './lib.ts'
 import { Msg, useAction } from './ui.tsx'
+import { NEEDS, NEED_EMOJI } from './data.ts'
 
 type Draft = Omit<Child, 'id' | 'parent_id' | 'emergency_info'>
 const blank: Draft = {
@@ -79,9 +80,21 @@ export function ChildForm({ child, onSaved }: { child?: Child; onSaved?: () => v
         <textarea maxLength={1000} rows={2} value={d.goals ?? ''} onChange={set('goals')} /></label>
 
       <fieldset className="settings">
+        <legend>{l('ما الذي تريد أن نركّز عليه؟', 'What would you like us to focus on?')}{opt}</legend>
+        <p className="muted small">{l('نقترح أنشطة مصممة لهذه الاحتياجات أولاً. ليس تشخيصاً، ويمكنك تغييره في أي وقت.', 'We suggest activities designed for these needs first. Not a diagnosis; change it any time.')}</p>
+        <div className="checks">
+          {NEEDS.map(([k, ar, en]) => (
+            <label key={k} className="check"><input type="checkbox" checked={(d.settings.needs ?? []).includes(k)}
+              onChange={(e) => setS({ needs: e.target.checked ? [...(d.settings.needs ?? []), k] : (d.settings.needs ?? []).filter((x) => x !== k) })} /> {NEED_EMOJI[k]} {l(ar, en)}</label>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="settings">
         <legend>{l('إعدادات وضع الطفل (تحكم ولي الأمر)', 'Kids mode settings (parental controls)')}</legend>
         <label className="check"><input type="checkbox" checked={d.settings.sound} onChange={(e) => setS({ sound: e.target.checked })} /> 🔊 {l('الصوت والقراءة بصوت عالٍ', 'Sound and read-aloud')}</label>
         <label className="check"><input type="checkbox" checked={d.settings.motion} onChange={(e) => setS({ motion: e.target.checked })} /> ✨ {l('الحركات والاحتفالات', 'Animations and celebrations')}</label>
+        <label className="check"><input type="checkbox" checked={d.settings.rewards !== false} onChange={(e) => setS({ rewards: e.target.checked })} /> ⭐ {l('النجوم والشارات', 'Stars and badges')}</label>
         <label className="check"><input type="checkbox" checked={d.settings.big_text} onChange={(e) => setS({ big_text: e.target.checked })} /> 🔠 {l('خط كبير', 'Large text')}</label>
         <label>
           {l('مستوى الصعوبة', 'Difficulty level')}

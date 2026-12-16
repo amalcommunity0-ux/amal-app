@@ -1,13 +1,13 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { supabase } from './supabase.ts'
 import { fmtDate, pick, useI18n, useLoad } from './lib.ts'
 import { useMe } from './me.ts'
-import { Avatar, Empty, Loading, Msg, Page, useAction } from './ui.tsx'
+import { Avatar, Empty, Loading, Msg, Page, uploadOwn, useAction } from './ui.tsx'
 
 type Group = { id: string; name_ar: string; name_en: string; description_ar: string; description_en: string; emoji: string }
-type Post = { id: string; group_id: string; author_id: string; body: string; hidden: boolean; created_at: string; profiles: { display_name: string } | null; reactions: { user_id: string }[]; comments: { count: number }[] }
+type Post = { id: string; group_id: string; author_id: string; body: string; hidden: boolean; created_at: string; media_path: string | null; profiles: { display_name: string } | null; reactions: { user_id: string }[]; comments: { count: number }[] }
 type Comment = { id: string; parent_id: string | null; author_id: string; body: string; hidden: boolean; created_at: string; profiles: { display_name: string } | null }
-const POST_COLS = 'id, group_id, author_id, body, hidden, created_at, profiles(display_name), reactions(user_id), comments(count)'
+const POST_COLS = 'id, group_id, author_id, body, hidden, created_at, media_path, profiles(display_name), reactions(user_id), comments(count)'
 
 export function Community({ groupId, postId }: { groupId?: string; postId?: string }) {
   if (postId) return <PostPage id={postId} />
@@ -21,7 +21,7 @@ function Rules() {
       <summary>📜 {l('قواعد المجتمع', 'Community rules')}</summary>
       <ul>
         <li>{l('كن لطيفاً ومحترماً. نحن هنا لندعم بعضنا.', "Be kind and respectful. We're here to support each other.")}</li>
-        <li>{l('لا تنشر صوراً أو أسماء كاملة أو مدارس أو عناوين لأطفال.', "Don't post children's photos, full names, schools or addresses.")}</li>
+        <li>{l('لا تنشر صوراً تُظهر وجه طفل، ولا أسماء كاملة أو مدارس أو عناوين لأطفال.', "Don't post photos showing a child's face, or children's full names, schools or addresses.")}</li>
         <li>{l('لا تنشر بيانات طبية لطفلك بشكل علني.', "Don't share your child's medical details publicly.")}</li>
         <li>{l('التجارب الشخصية ليست نصيحة طبية؛ استشر متخصصاً.', 'Personal experience is not medical advice; consult a professional.')}</li>
         <li>{l('لا إعلانات ولا بيع ولا ادعاءات علاج.', 'No ads, selling, or cure claims.')}</li>
@@ -92,11 +92,25 @@ function NewPost({ groupId, onPosted }: { groupId: string; onPosted: () => void 
   const { l } = useI18n()
   const me = useMe()
   const [body, setBody] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [safe, setSafe] = useState(false)
   const a = useAction()
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (await a.run(() => supabase.from('community_posts').insert({ group_id: groupId, body: body.trim() }))) {
+    const ok = await a.run(async () => {
+      let media_path: string | null = null
+      if (file) {
+        if (file.size > 20 * 1024 * 1024) return { error: { message: l('الحد الأقصى 20 ميجابايت.', 'Maximum size is 20 MB.') } }
+        const up = await uploadOwn('community-media', me.id, file)
+        if (up.error) return up
+        media_path = up.path
+      }
+      return supabase.from('community_posts').insert({ group_id: groupId, body: body.trim(), media_path })
+    })
+    if (ok) {
       setBody('')
+      setFile(null)
+      setSafe(false)
       onPosted()
     }
   }
@@ -106,7 +120,10 @@ function NewPost({ groupId, onPosted }: { groupId: string; onPosted: () => void 
       <label>{l('شارك سؤالاً أو تجربة', 'Share a question or experience')}
         <textarea required maxLength={4000} rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
       </label>
-      <small className="muted">{l('تذكير: لا أسماء كاملة ولا صور ولا تفاصيل طبية لأطفال.', 'Reminder: no full names, photos or medical details of children.')}</small>
+      <label className="small">🖼️ {l('صورة أو فيديو قصير (اختياري)، مثل نشاط صنعته في البيت', 'Photo or short video (optional), like an activity you made at home')}
+        <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+      {file && <label className="check consent"><input type="checkbox" required checked={safe} onChange={(e) => setSafe(e.target.checked)} /> {l('أؤكد أن الملف لا يُظهر وجه طفل أو اسمه أو مدرسته أو عنوانه.', "I confirm the file doesn't show a child's face, name, school or address.")}</label>}
+      <small className="muted">{l('تذكير: لا أسماء كاملة ولا وجوه أطفال ولا تفاصيل طبية.', "Reminder: no full names, children's faces or medical details.")}</small>
       <Msg error={a.error} />
       <button type="submit" className="primary" disabled={a.busy}>{l('انشر', 'Post')}</button>
     </form>
@@ -168,6 +185,7 @@ function PostCard({ p, groups, onChange }: { p: Post; groups: Group[]; onChange:
         {p.hidden && <span className="badge bad">{l('مخفي', 'Hidden')}</span>}
       </div>
       <p className="pre">{p.body}</p>
+      {p.media_path && <PostMedia path={p.media_path} />}
       <PostActions p={p} onChange={onChange} />
     </li>
   )
@@ -222,4 +240,16 @@ function PostPage({ id }: { id: string }) {
       </form>
     </section>
   )
+}
+
+function PostMedia({ path }: { path: string }) {
+  const { l } = useI18n()
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    supabase.storage.from('community-media').createSignedUrl(path, 3600).then(({ data }) => setUrl(data?.signedUrl ?? null))
+  }, [path])
+  if (!url) return null
+  return /\.(mp4|webm)$/i.test(path)
+    ? <video className="post-media" src={url} controls preload="metadata" aria-label={l('فيديو مرفق', 'Attached video')} />
+    : <img className="post-media" src={url} alt={l('صورة مرفقة بالمنشور', 'Image attached to the post')} loading="lazy" />
 }

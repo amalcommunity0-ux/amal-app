@@ -36,11 +36,12 @@ export type PlanInput = {
   profile: Profile
   interests: string[]
   progress: Progress[]
+  needs?: string[] // support needs the parent chose (autism, adhd, down, speech, learning)
   seed: string // the week, so each week varies but a week's plan is stable
 }
 
 // Two activities a day for 7 days. Each item carries the reason it was chosen.
-export function buildPlan({ content, age, level, profile, interests, progress, seed }: PlanInput): PlanItem[] {
+export function buildPlan({ content, age, level, profile, interests, progress, needs = [], seed }: PlanInput): PlanItem[] {
   const playable = content.filter((c) => c.status === 'published' && c.kind !== 'worksheet' && c.kind !== 'video')
   let pool = playable.filter((c) => age >= c.min_age && age <= c.max_age)
   if (pool.length < 4) pool = playable
@@ -58,14 +59,17 @@ export function buildPlan({ content, age, level, profile, interests, progress, s
       const practice = c.skills.find((s) => profile.practice.includes(s))
       const interest = c.skills.find((s) => interests.includes(s))
       const strength = c.skills.find((s) => profile.strengths.includes(s))
+      const fits = (c.needs ?? []).find((n) => needs.includes(n))
       const retry = lastStars[c.id] !== undefined && lastStars[c.id] < 2
       const fit = c.difficulty === level ? 1 : c.difficulty < level ? 0.5 : -1
       const score =
-        (practice ? 3 : 0) + (interest ? 2 : 0) + (strength ? 1 : 0) + (retry ? 1 : 0) + fit -
+        (practice ? 3 : 0) + (fits ? 2 : 0) + (interest ? 2 : 0) + (strength ? 1 : 0) + (retry ? 1 : 0) + fit -
         Math.min(done[c.id] ?? 0, 6) * 0.25 + hash01(seed + c.id) * 0.01
       const reason = practice
         ? `practice:${practice}`
-        : retry
+        : fits
+          ? `fits:${fits}`
+          : retry
           ? 'retry'
           : interest
             ? `interest:${interest}`

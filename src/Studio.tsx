@@ -2,11 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { supabase } from './supabase.ts'
 import { pick, useI18n, useLoad, type Content } from './lib.ts'
 import { useMe } from './me.ts'
-import { ACCESSIBILITY, CATEGORIES, KINDS } from './data.ts'
+import { ACCESSIBILITY, CATEGORIES, KINDS, NEEDS } from './data.ts'
 import { Badge, Msg, Options, Page, optLabel, useAction } from './ui.tsx'
 
 // Content creators submit activities; nothing is shown to children until an admin publishes it.
-const BLANK = { id: '', kind: 'story', category: 'language', emoji: '⭐', title_ar: '', title_en: '', objective_ar: '', objective_en: '', body_ar: '', body_en: '', min_age: 3, max_age: 10, difficulty: 1, duration_min: 5, skills: '', accessibility: [] as string[] }
+const BLANK = { id: '', kind: 'story', category: 'language', emoji: '⭐', title_ar: '', title_en: '', objective_ar: '', objective_en: '', body_ar: '', body_en: '', min_age: 3, max_age: 10, difficulty: 1, duration_min: 5, skills: '', accessibility: [] as string[], needs: [] as string[] }
 
 export function Studio() {
   const { l, lang } = useI18n()
@@ -38,6 +38,10 @@ export function Studio() {
 
   const fmt = f.kind === 'flashcards' ? l('كل سطر: رمز|كلمة|جملة', 'One per line: emoji|word|sentence')
     : f.kind === 'quiz' ? l('كل سطر: رمز|سؤال|الإجابة الصحيحة|خطأ|خطأ', 'One per line: emoji|question|correct answer|wrong|wrong')
+    : f.kind === 'animated' ? l('كل سطر مشهد: رموز|التعليق المقروء|حركة (in, bounce, wave, walk, grow, shake, float, nod)', 'One scene per line: emojis|narrated caption|motion (in, bounce, wave, walk, grow, shake, float, nod)')
+    : f.kind === 'song' ? l('كل سطر: رمز|كلمات|نغمات مثل C4 E4 G4:2', 'One per line: emoji|lyric|notes like C4 E4 G4:2')
+    : f.kind === 'lesson' ? l('كل سطر: learn|رمز|شرح  أو  ask|رمز|سؤال|الصحيح|خطأ|خطأ', 'One per line: learn|emoji|text  or  ask|emoji|question|correct|wrong|wrong')
+    : f.kind === 'speech' ? l('كل سطر: رمز|كلمة|نصيحة لولي الأمر', 'One per line: emoji|word|tip for the grown-up')
     : l('كل سطر: رمز|نص', 'One per line: emoji|text')
 
   return (
@@ -45,7 +49,7 @@ export function Studio() {
       <div className="grid2">
         <form className="card form" onSubmit={submit}>
           <label>{l('معرّف قصير (إنجليزي)', 'Short id (English)')}<input required pattern="[a-z0-9\-]{3,60}" value={f.id} onChange={set('id')} dir="ltr" placeholder="story-sharing-toys" /></label>
-          <label>{l('النوع', 'Type')}<select value={f.kind} onChange={set('kind')}><Options opts={KINDS.filter((k) => k[0] !== 'game')} /></select></label>
+          <label>{l('النوع', 'Type')}<select value={f.kind} onChange={set('kind')}><Options opts={KINDS.filter((k) => k[0] !== 'game' && k[0] !== 'puzzle')} /></select></label>
           <label>{l('المجال', 'Area')}<select value={f.category} onChange={set('category')}><Options opts={CATEGORIES} /></select></label>
           <label>{l('رمز تعبيري', 'Emoji')}<input maxLength={8} value={f.emoji} onChange={set('emoji')} /></label>
           <label>{l('العنوان بالعربية', 'Title in Arabic')}<input required maxLength={120} value={f.title_ar} onChange={set('title_ar')} dir="rtl" /></label>
@@ -64,6 +68,9 @@ export function Studio() {
             <label>{l('المدة (دقائق)', 'Duration (minutes)')}<input type="number" min={1} max={120} value={f.duration_min} onChange={set('duration_min')} /></label>
           </div>
           <label>{l('المهارات (مفصولة بفاصلة)', 'Skills (comma separated)')}<input value={f.skills} onChange={set('skills')} /></label>
+          <fieldset><legend>{l('مصمم لـ (اتركه فارغاً إذا كان للجميع)', 'Designed for (leave empty if it suits everyone)')}</legend>
+            {NEEDS.map(([k, ar, en]) => <label key={k} className="check"><input type="checkbox" checked={f.needs.includes(k)} onChange={() => setF({ ...f, needs: f.needs.includes(k) ? f.needs.filter((x) => x !== k) : [...f.needs, k] })} /> {l(ar, en)}</label>)}
+          </fieldset>
           <fieldset><legend>{l('خصائص الإتاحة', 'Accessibility features')}</legend>
             {ACCESSIBILITY.map(([k, ar, en]) => <label key={k} className="check"><input type="checkbox" checked={f.accessibility.includes(k)} onChange={() => setF({ ...f, accessibility: f.accessibility.includes(k) ? f.accessibility.filter((x) => x !== k) : [...f.accessibility, k] })} /> {l(ar, en)}</label>)}
           </fieldset>

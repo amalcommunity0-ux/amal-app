@@ -5,11 +5,13 @@ import {
   type Child, type Content, type PlanItem, type Progress,
 } from './lib.ts'
 import { useMe } from './me.ts'
-import { AREAS, ANSWERS, BADGES, CATEGORIES, INTERESTS, OBS_KINDS, PATHWAYS, PROFESSIONS, QUESTIONS, type Opt } from './data.ts'
+import { AREAS, ANSWERS, BADGES, CATEGORIES, INTERESTS, KINDS, NEEDS, NEED_EMOJI, OBS_KINDS, PATHWAYS, PROFESSIONS, QUESTIONS, type Opt } from './data.ts'
 import { buildPlan, rewards, scoreAssessment, type Answers } from './plan.ts'
-import { Avatar, Empty, Loading, Msg, Options, Stars, Tabs, optLabel, useAction } from './ui.tsx'
+import { Avatar, Empty, FileLink, Loading, Msg, Options, Stars, Tabs, optLabel, uploadOwn, useAction } from './ui.tsx'
 import { ChildForm } from './ChildForm.tsx'
 import { Board } from './Board.tsx'
+import { ToolsSetup } from './Tools.tsx'
+import { fitsChild } from './Kids.tsx'
 
 const DAYS: [string, string][] = [['السبت', 'Saturday'], ['الأحد', 'Sunday'], ['الإثنين', 'Monday'], ['الثلاثاء', 'Tuesday'], ['الأربعاء', 'Wednesday'], ['الخميس', 'Thursday'], ['الجمعة', 'Friday']]
 
@@ -23,10 +25,13 @@ export function ChildPage({ id, tab }: { id: string; tab: string }) {
   const isParent = c.parent_id === me.id
   const tabs: [string, string][] = [
     ['plan', l('الخطة الأسبوعية', 'Weekly plan')],
+    ['library', l('مكتبة التعلم', 'Learning library')],
+    ['goals', l('الأهداف', 'Goals')],
     ['questionnaire', l('الاستبيان', 'Questionnaire')],
     ['progress', l('التقدم والملاحظات', 'Progress & notes')],
     ['report', l('التقرير', 'Report')],
     ['board', l('لوحة التواصل', 'Communication board')],
+    ...(isParent ? [['tools', l('الأدوات اليومية', 'Daily tools')] as [string, string]] : []),
     ['emergency', l('بطاقة الطوارئ', 'Emergency card')],
     ['access', l('الأذونات والواجبات', 'Access & assignments')],
     ...(isParent ? [['profile', l('الملف والإعدادات', 'Profile & settings')] as [string, string]] : []),
@@ -46,6 +51,9 @@ export function ChildPage({ id, tab }: { id: string; tab: string }) {
       </div>
       <Tabs tabs={tabs} active={tab} base={`child/${c.id}`} />
       {tab === 'plan' && <PlanTab child={c} />}
+      {tab === 'library' && <LibraryTab child={c} />}
+      {tab === 'goals' && <GoalsTab child={c} />}
+      {tab === 'tools' && isParent && <ToolsSetup child={c} onSaved={child.reload} />}
       {tab === 'questionnaire' && <QuestionnaireTab child={c} />}
       {tab === 'progress' && <ProgressTab child={c} />}
       {tab === 'report' && <ReportTab child={c} />}
@@ -63,10 +71,12 @@ export function reasonText(reason: string, lang: 'ar' | 'en') {
   const [kind, key] = reason.split(':')
   const area = optLabel(AREAS, key ?? '', lang)
   const interest = optLabel(INTERESTS, key ?? '', lang)
+  const need = optLabel(NEEDS, key ?? '', lang)
   const map: Record<string, [string, string]> = {
     practice: [`لأنك ذكرت أن «${area}» مجال يحتاج تدريباً`, `Because you said “${area}” is an area to practise`],
     interest: [`لأن طفلك يحب ${interest}`, `Because your child enjoys ${interest}`],
     strength: [`لتقوية نقطة قوة: ${area}`, `To build on a strength: ${area}`],
+    fits: [`مصمم للأطفال مع: ${need}`, `Designed for children with: ${need}`],
     retry: ['لتجربته مرة أخرى بهدوء بعد محاولة صعبة', 'To try again calmly after a tricky attempt'],
     new: ['نشاط جديد للاستكشاف', 'A new activity to explore'],
     variety: ['للتنويع', 'For variety'],
@@ -80,8 +90,8 @@ function PlanTab({ child }: { child: Child }) {
   const { l, lang } = useI18n()
   const ws = weekStart()
   const content = useLoad<Content[]>(loadContent, [])
-  const assess = useLoad<{ answers: Answers; interests: string[] } | null>(
-    () => supabase.from('assessments').select('answers, interests').eq('child_id', child.id).order('created_at', { ascending: false }).limit(1).maybeSingle(), [child.id])
+  const assess = useLoad<{ answers: Answers; interests: string[]; pathways: string[] } | null>(
+    () => supabase.from('assessments').select('answers, interests, pathways').eq('child_id', child.id).order('created_at', { ascending: false }).limit(1).maybeSingle(), [child.id])
   const progress = useLoad<Progress[]>(() => supabase.from('child_progress').select('*').eq('child_id', child.id), [child.id])
   const plan = useLoad<{ items: PlanItem[] } | null>(() => supabase.from('weekly_plans').select('items').eq('child_id', child.id).eq('week_start', ws).maybeSingle(), [child.id])
   const [items, setItems] = useState<PlanItem[] | null>(null)
@@ -101,7 +111,8 @@ function PlanTab({ child }: { child: Child }) {
   function generate() {
     if (!content.data || !progress.data) return
     const profile = assess.data ? scoreAssessment(assess.data.answers) : { practice: [], strengths: [] }
-    save(buildPlan({ content: content.data, age: ageInYears(child.date_of_birth), level: child.settings.level ?? 1, profile, interests: assess.data?.interests ?? [], progress: progress.data, seed: ws }))
+    save(buildPlan({ content: content.data, age: ageInYears(child.date_of_birth), level: child.settings.level ?? 1, profile, interests: assess.data?.interests ?? [], progress: progress.data, seed: ws,
+      needs: [...new Set([...(child.settings.needs ?? []), ...(assess.data?.pathways ?? [])])] }))
   }
   const update = (i: number, patch: Partial<PlanItem>) => items && save(items.map((it, k) => (k === i ? { ...it, ...patch } : it)))
 
@@ -456,7 +467,7 @@ type Grant = { professional_id: string; created_at: string; professionals: { ful
 type Assignment = {
   id: string; title: string; description: string; objective: string; instructions: string; resources: string; due_date: string | null
   completion_criteria: string; parent_instructions: string; completed_at: string | null; parent_note: string; feedback: string
-  professionals: { full_name: string } | null
+  evidence_path: string | null; professionals: { full_name: string } | null
 }
 
 function AccessTab({ child, isParent }: { child: Child; isParent: boolean }) {
@@ -547,9 +558,21 @@ function AccessTab({ child, isParent }: { child: Child; isParent: boolean }) {
 
 function AssignmentCard({ a, onChange }: { a: Assignment; onChange: () => void }) {
   const { l, lang } = useI18n()
+  const me = useMe()
   const [note, setNote] = useState('')
+  const [file, setFile] = useState<File | null>(null)
   const act = useAction()
   const field = (label: string, v: string | null) => v ? <p><strong>{label}:</strong> {v}</p> : null
+  const done = () => act.run(async () => {
+    let p_evidence: string | null = null
+    if (file) {
+      if (file.size > 20 * 1024 * 1024) return { error: { message: l('الحد الأقصى 20 ميجابايت.', 'Maximum size is 20 MB.') } }
+      const up = await uploadOwn('evidence', me.id, file)
+      if (up.error) return up
+      p_evidence = up.path
+    }
+    return supabase.rpc('complete_assignment', { p_id: a.id, p_note: note, p_evidence })
+  })
   return (
     <article className="assignment">
       <h3>{a.title} <span className="muted small">· {a.professionals?.full_name}</span> {a.completed_at ? <span className="badge ok">{l('تم', 'Done')}</span> : null}</h3>
@@ -561,10 +584,13 @@ function AssignmentCard({ a, onChange }: { a: Assignment; onChange: () => void }
       {field(l('معيار الإنجاز', 'Done when'), a.completion_criteria)}
       {field(l('تعليمات لولي الأمر', 'For the parent'), a.parent_instructions)}
       {a.completed_at && field(l('ملاحظتك', 'Your note'), a.parent_note)}
+      {a.evidence_path && <FileLink bucket="evidence" path={a.evidence_path}>📎 {l('الملف المرفق', 'Attached file')}</FileLink>}
       {a.feedback && <p className="msg ok">💬 {a.feedback}</p>}
       {!a.completed_at && (
-        <form className="inline-form" onSubmit={async (e) => { e.preventDefault(); if (await act.run(() => supabase.rpc('complete_assignment', { p_id: a.id, p_note: note }))) onChange() }}>
+        <form className="inline-form" onSubmit={async (e) => { e.preventDefault(); if (await done()) onChange() }}>
           <textarea rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} aria-label={l('ملاحظة أو سؤال للمتخصص', 'A note or question for the professional')} placeholder={l('ملاحظة أو سؤال للمتخصص (اختياري)', 'A note or question for the professional (optional)')} />
+          <label className="small">📷 {l('صورة أو فيديو قصير (اختياري، يراه المتخصص فقط)', 'Photo or short video (optional, only the professional sees it)')}
+            <input type="file" accept="image/*,video/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
           <button type="submit" className="primary" disabled={act.busy}>✔ {l('تم الإنجاز', 'Mark as done')}</button>
           <Msg error={act.error} />
         </form>
@@ -574,3 +600,128 @@ function AssignmentCard({ a, onChange }: { a: Assignment; onChange: () => void }
 }
 
 export type { Opt }
+
+// ---------------------------------------------------------------- learning library: browse everything, filter by need, age and type
+function LibraryTab({ child }: { child: Child }) {
+  const { l, lang } = useI18n()
+  const content = useLoad<Content[]>(loadContent, [])
+  const ws = weekStart()
+  const [need, setNeed] = useState(child.settings.needs?.[0] ?? '')
+  const [kind, setKind] = useState('')
+  const [cat, setCat] = useState('')
+  const [ageFit, setAgeFit] = useState(true)
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState<string | null>(null)
+  const a = useAction()
+  if (content.error) return <Msg error={content.error} />
+  if (!content.data) return <Loading />
+  const age = ageInYears(child.date_of_birth)
+  const list = content.data.filter((x) =>
+    (!need || (x.needs ?? []).includes(need)) && (!kind || x.kind === kind) && (!cat || x.category === cat) &&
+    (!ageFit || fitsChild(x, age, [])) && (!q || `${x.title_ar} ${x.title_en}`.toLowerCase().includes(q.toLowerCase())))
+
+  async function addToPlan(id: string, day: number) {
+    const cur = await supabase.from('weekly_plans').select('items').eq('child_id', child.id).eq('week_start', ws).maybeSingle()
+    if (cur.error) return a.setError(cur.error)
+    const items = [...((cur.data?.items as PlanItem[] | undefined) ?? []), { day, content_id: id, reason: 'parent', approved: true }]
+    await a.run(() => supabase.from('weekly_plans').upsert({ child_id: child.id, week_start: ws, items, updated_at: new Date().toISOString() }), l('أضيف إلى الخطة.', 'Added to the plan.'))
+  }
+
+  return (
+    <div>
+      <p className="muted">{l(`${content.data.length} نشاطاً أصلياً من أمل: فيديوهات تعليمية وألعاب وألغاز وقصص وأغانٍ ودروس، لكل منها عمر ومستوى ومهارات.`, `${content.data.length} original AMAL activities: learning videos, games, puzzles, stories, songs and lessons, each with an age range, level and skills.`)}</p>
+      <div className="need-chips" role="group" aria-label={l('الاحتياج', 'Need')}>
+        <button type="button" className={need === '' ? 'on' : ''} aria-pressed={need === ''} onClick={() => setNeed('')}>{l('الكل', 'All')}</button>
+        {NEEDS.map(([k, ar, en]) => <button key={k} type="button" className={need === k ? 'on' : ''} aria-pressed={need === k} onClick={() => setNeed(k)}>{NEED_EMOJI[k]} {l(ar, en)}</button>)}
+      </div>
+      <div className="filters">
+        <input type="search" placeholder={l('ابحث…', 'Search…')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={l('بحث', 'Search')} />
+        <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label={l('النوع', 'Type')}><option value="">{l('كل الأنواع', 'All types')}</option><Options opts={KINDS} /></select>
+        <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label={l('المجال', 'Area')}><option value="">{l('كل المجالات', 'All areas')}</option><Options opts={CATEGORIES} /></select>
+        <label className="check"><input type="checkbox" checked={ageFit} onChange={(e) => setAgeFit(e.target.checked)} /> {l(`مناسب لعمر ${age}`, `Suits age ${age}`)}</label>
+      </div>
+      <Msg error={a.error} ok={a.ok} />
+      {list.length === 0 ? <Empty>{l('لا توجد نتائج. غيّر الفلاتر.', 'No results. Try other filters.')}</Empty> : (
+        <ul className="library">
+          {list.map((x) => (
+            <li key={x.id} className="card lib-card">
+              <button type="button" className="lib-head" onClick={() => setOpen(open === x.id ? null : x.id)} aria-expanded={open === x.id}>
+                <span className="big-emoji" aria-hidden="true">{x.emoji}</span>
+                <span><strong>{pick(lang, x.title_ar, x.title_en)}</strong><small className="muted"> {optLabel(KINDS, x.kind, lang)} · {l('عمر', 'Ages')} {x.min_age}-{x.max_age} · {'⭐'.repeat(x.difficulty)}</small></span>
+              </button>
+              <p className="tags">{(x.needs ?? []).map((n) => <span key={n} className="badge">{NEED_EMOJI[n]} {optLabel(NEEDS, n, lang).split(' (')[0]}</span>)}</p>
+              {open === x.id && (
+                <div className="lib-more">
+                  <p>{pick(lang, x.objective_ar, x.objective_en)}</p>
+                  <p className="muted small">{l('المهارات:', 'Skills:')} {x.skills.map((k) => optLabel(AREAS, k, lang) || k).join('، ')} · {x.duration_min} {l('دقائق', 'min')}</p>
+                </div>
+              )}
+              <div className="row-actions">
+                <a href={`#/kids/${child.id}/${x.id}`} className="button secondary small">▶ {l('جرّب', 'Try')}</a>
+                <select aria-label={l('أضف للخطة', 'Add to plan')} value="" disabled={a.busy} onChange={(e) => e.target.value !== '' && addToPlan(x.id, Number(e.target.value))}>
+                  <option value="">+ {l('أضف للخطة', 'Add to plan')}</option>
+                  {DAYS.map(([ar, en], d) => <option key={d} value={d}>{l(ar, en)}{d === dayIndex() ? ` (${l('اليوم', 'today')})` : ''}</option>)}
+                </select>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- goals the family is working on
+type Goal = { id: number; title: string; area: string; status: 'working' | 'achieved'; achieved_at: string | null; created_at: string }
+function GoalsTab({ child }: { child: Child }) {
+  const { l, lang } = useI18n()
+  const goals = useLoad<Goal[]>(() => supabase.from('child_goals').select('*').eq('child_id', child.id).order('created_at', { ascending: false }), [child.id])
+  const [title, setTitle] = useState('')
+  const [area, setArea] = useState('communication')
+  const a = useAction()
+  async function add(e: FormEvent) {
+    e.preventDefault()
+    if (await a.run(() => supabase.from('child_goals').insert({ child_id: child.id, title: title.trim(), area }))) { setTitle(''); goals.reload() }
+  }
+  const setStatus = async (g: Goal, done: boolean) =>
+    (await a.run(() => supabase.from('child_goals').update({ status: done ? 'achieved' : 'working', achieved_at: done ? new Date().toISOString() : null }).eq('id', g.id))) && goals.reload()
+  const remove = async (g: Goal) => window.confirm(l('حذف هذا الهدف؟', 'Delete this goal?')) && (await a.run(() => supabase.from('child_goals').delete().eq('id', g.id))) && goals.reload()
+  if (goals.error) return <Msg error={goals.error} />
+  if (!goals.data) return <Loading />
+  const working = goals.data.filter((g) => g.status === 'working')
+  const achieved = goals.data.filter((g) => g.status === 'achieved')
+  return (
+    <div className="grid2">
+      <section className="card">
+        <h2>🎯 {l('أهداف نعمل عليها', 'Goals we are working on')}</h2>
+        <p className="muted small">{l('أهداف صغيرة وواضحة، مثل «يطلب الماء بكلمة أو إشارة». يمكن للمختصين الذين منحتهم إذناً رؤيتها.', 'Small, clear goals, like "asks for water with a word or sign". Professionals you gave access to can see them.')}</p>
+        <form className="inline-form" onSubmit={add}>
+          <input required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={l('هدف جديد…', 'New goal…')} aria-label={l('هدف جديد', 'New goal')} />
+          <select value={area} onChange={(e) => setArea(e.target.value)} aria-label={l('المجال', 'Area')}><Options opts={AREAS} /></select>
+          <button type="submit" className="primary" disabled={a.busy}>+ {l('أضف', 'Add')}</button>
+        </form>
+        <Msg error={a.error} />
+        {working.length === 0 ? <Empty>{l('لا أهداف بعد.', 'No goals yet.')}</Empty> : (
+          <ul className="plain goals">{working.map((g) => (
+            <li key={g.id}>
+              <label className="check"><input type="checkbox" checked={false} onChange={() => setStatus(g, true)} /> {g.title}</label>
+              <span className="badge">{optLabel(AREAS, g.area, lang)}</span>
+              <button type="button" className="link" onClick={() => remove(g)} aria-label={l('احذف', 'Delete')}>✖</button>
+            </li>
+          ))}</ul>
+        )}
+      </section>
+      <section className="card">
+        <h2>🏆 {l('أهداف تحققت', 'Goals achieved')}</h2>
+        {achieved.length === 0 ? <Empty>{l('ستظهر هنا الأهداف المحققة للاحتفال بها.', 'Achieved goals show here so you can celebrate them.')}</Empty> : (
+          <ul className="plain goals">{achieved.map((g) => (
+            <li key={g.id} className="achieved">
+              <label className="check"><input type="checkbox" checked onChange={() => setStatus(g, false)} /> {g.title}</label>
+              <span className="muted small">{g.achieved_at && fmtDate(g.achieved_at, lang)}</span>
+            </li>
+          ))}</ul>
+        )}
+      </section>
+    </div>
+  )
+}

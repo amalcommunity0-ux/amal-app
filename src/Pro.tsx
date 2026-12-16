@@ -4,7 +4,7 @@ import { ageInYearsLabel, fmtDate, loadContent, pick, useI18n, useLoad, type Con
 import { useMe } from './me.ts'
 import { GOVERNORATES, PROFESSIONS } from './data.ts'
 import { rewards } from './plan.ts'
-import { Badge, Empty, Loading, Msg, Options, Page, Stars, Tabs, useAction } from './ui.tsx'
+import { Badge, Empty, Loading, Msg, Options, Page, Stars, Tabs, useAction, FileLink, uploadOwn } from './ui.tsx'
 import type { Pro } from './Directory.tsx'
 
 export function ProWorkspace({ tab }: { tab: string }) {
@@ -101,6 +101,7 @@ function ProFormInner({ pro, files, onSaved, onFiles }: { pro: Pro | null; files
       </form>
 
       <section className="card">
+        {pro && <ProPhoto pro={pro} onSaved={onSaved} />}
         <h2>📎 {l('مستندات التحقق', 'Verification documents')}</h2>
         <p className="muted">{l('ارفع صورة الترخيص أو الشهادة (PDF أو صورة). الملفات خاصة ولا يراها إلا فريق المراجعة.', 'Upload your license or certificate (PDF or image). Files are private and only the review team can see them.')}</p>
         <input type="file" accept="application/pdf,image/*" aria-label={l('اختر ملفاً', 'Choose a file')} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} disabled={up.busy} />
@@ -117,13 +118,38 @@ function ProFormInner({ pro, files, onSaved, onFiles }: { pro: Pro | null; files
 }
 
 type GrantedChild = { child_id: string; child_profiles: { id: string; display_name: string; date_of_birth: string; goals: string | null; communication_notes: string | null } | null }
-type Asg = { id: string; child_id: string; title: string; due_date: string | null; completed_at: string | null; parent_note: string; feedback: string }
+type Asg = { id: string; child_id: string; title: string; due_date: string | null; completed_at: string | null; parent_note: string; feedback: string; evidence_path: string | null }
+
+function ProPhoto({ pro, onSaved }: { pro: Pro; onSaved: () => void }) {
+  const { l } = useI18n()
+  const me = useMe()
+  const a = useAction()
+  async function pick(file: File) {
+    if (!file.type.startsWith('image/') || file.size > 2 * 1024 * 1024) return a.setError({ message: l('صورة فقط، حتى 2 ميجابايت.', 'Images only, up to 2 MB.') })
+    const ok = await a.run(async () => {
+      const up = await uploadOwn('pro-photos', me.id, file)
+      if (up.error) return up
+      const res = await supabase.from('professionals').update({ photo_path: up.path }).eq('id', pro.id)
+      if (!res.error && pro.photo_path) await supabase.storage.from('pro-photos').remove([pro.photo_path])
+      return res
+    }, l('تم تحديث الصورة.', 'Photo updated.'))
+    if (ok) onSaved()
+  }
+  return (
+    <>
+      <h2>🖼️ {l('صورتك في الدليل', 'Your directory photo')}</h2>
+      <p className="muted small">{l('صورة مهنية واضحة. تظهر للأعضاء المسجلين فقط.', 'A clear professional photo. Only signed-in members see it.')}</p>
+      <input type="file" accept="image/jpeg,image/png,image/webp" aria-label={l('اختر صورة', 'Choose a photo')} disabled={a.busy} onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} />
+      <Msg error={a.error} ok={a.ok} />
+    </>
+  )
+}
 
 function ProChildren() {
   const { l, lang } = useI18n()
   const me = useMe()
   const kids = useLoad<GrantedChild[]>(() => supabase.from('child_access_grants').select('child_id, child_profiles(id, display_name, date_of_birth, goals, communication_notes)').eq('professional_id', me.pro!.id), [])
-  const asg = useLoad<Asg[]>(() => supabase.from('assignments').select('id, child_id, title, due_date, completed_at, parent_note, feedback').eq('professional_id', me.pro!.id).order('created_at', { ascending: false }), [])
+  const asg = useLoad<Asg[]>(() => supabase.from('assignments').select('id, child_id, title, due_date, completed_at, parent_note, feedback, evidence_path').eq('professional_id', me.pro!.id).order('created_at', { ascending: false }), [])
   const content = useLoad<Content[]>(loadContent, [])
   const [open, setOpen] = useState<string | null>(null)
   if (me.pro?.status !== 'verified') return <p className="msg warn">{l('تظهر هذه المساحة بعد التحقق من ملفك.', 'This area opens once your profile is verified.')}</p>
@@ -138,6 +164,7 @@ function ProChildren() {
           {c!.goals && <p><strong>{l('أهداف الأسرة', 'Family goals')}:</strong> {c!.goals}</p>}
           {c!.communication_notes && <p><strong>{l('التواصل', 'Communication')}:</strong> {c!.communication_notes}</p>}
           <ChildProgress childId={c!.id} content={content.data ?? []} />
+          <ChildGoals childId={c!.id} />
           <h4>{l('الواجبات', 'Assignments')}</h4>
           <ul className="plain">
             {(asg.data ?? []).filter((x) => x.child_id === c!.id).map((x) => <AsgRow key={x.id} a={x} onChange={asg.reload} />)}
@@ -163,6 +190,18 @@ function ChildProgress({ childId, content }: { childId: string; content: Content
   )
 }
 
+function ChildGoals({ childId }: { childId: string }) {
+  const { l } = useI18n()
+  const g = useLoad<{ id: number; title: string; status: string }[]>(() => supabase.from('child_goals').select('id, title, status').eq('child_id', childId).order('created_at'), [childId])
+  if (!g.data?.length) return null
+  return (
+    <details>
+      <summary>🎯 {l(`أهداف الأسرة: ${g.data.filter((x) => x.status === 'achieved').length} من ${g.data.length} تحققت`, `Family goals: ${g.data.filter((x) => x.status === 'achieved').length} of ${g.data.length} achieved`)}</summary>
+      <ul className="plain">{g.data.map((x) => <li key={x.id}>{x.status === 'achieved' ? '✅' : '⬜'} {x.title}</li>)}</ul>
+    </details>
+  )
+}
+
 function AsgRow({ a, onChange }: { a: Asg; onChange: () => void }) {
   const { l, lang } = useI18n()
   const [fb, setFb] = useState(a.feedback)
@@ -172,6 +211,7 @@ function AsgRow({ a, onChange }: { a: Asg; onChange: () => void }) {
       <strong>{a.title}</strong> {a.completed_at ? <span className="badge ok">{l('أنجزته الأسرة', 'Done by family')}</span> : <span className="badge warn">{l('لم يكتمل', 'Not done')}</span>}
       {a.due_date && <span className="muted small"> · {l('موعد التسليم', 'due')} {fmtDate(a.due_date, lang)}</span>}
       {a.parent_note && <p>💬 {a.parent_note}</p>}
+      {a.evidence_path && <FileLink bucket="evidence" path={a.evidence_path}>📎 {l('ملف من الأسرة', 'File from the family')}</FileLink>}
       <form className="inline-form" onSubmit={async (e) => { e.preventDefault(); if (await act.run(() => supabase.rpc('assignment_feedback', { p_id: a.id, p_feedback: fb.trim() }), l('تم الإرسال.', 'Sent.'))) onChange() }}>
         <input maxLength={2000} value={fb} onChange={(e) => setFb(e.target.value)} placeholder={l('ملاحظاتك للأسرة', 'Your feedback for the family')} aria-label={l('ملاحظاتك للأسرة', 'Your feedback for the family')} />
         <button type="submit" className="secondary" disabled={act.busy || !fb.trim()}>{l('أرسل', 'Send')}</button>
