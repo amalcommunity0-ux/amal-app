@@ -1,7 +1,7 @@
 -- Places listed from public sources. Members see them with a "not verified by AMAL" label and the source link;
 -- an admin can still verify them, and the place itself can claim its page.
 alter table public.organizations add column source_url text not null default ''
-  check (source_url = '' or (source_url ~ '^https://[^ ]+
+  check (source_url = '' or (source_url ~ '^https://[^ ]+$' and char_length(source_url) <= 300));
 
 alter table public.organizations drop constraint organizations_status_check;
 alter table public.organizations add constraint organizations_status_check
