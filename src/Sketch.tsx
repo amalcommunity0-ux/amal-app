@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from './supabase.ts'
 import { go, useI18n } from './lib.ts'
 import { Msg, useAction } from './ui.tsx'
@@ -69,10 +69,18 @@ export function SketchScene({ label }: { label: string }) {
 }
 
 // Landing intro: the sketch, AMAL's line from the film, then one choice per audience.
-export function SketchIntro() {
+export function SketchIntro({ level = 1 }: { level?: 1 | 2 }) {
   const { l } = useI18n()
   const a = useAction()
   const [take, setTake] = useState(0)
+  // opened in a background tab: the drawing would finish unseen, so draw it again when the tab is shown
+  useEffect(() => {
+    if (!document.hidden) return
+    const shown = () => { if (!document.hidden) { setTake((t) => t + 1); document.removeEventListener('visibilitychange', shown) } }
+    document.addEventListener('visibilitychange', shown)
+    return () => document.removeEventListener('visibilitychange', shown)
+  }, [])
+  const Title = level === 1 ? 'h1' : 'h2'
   // children and the community need a session; a guest one is made on the spot, no email asked
   const enter = (route: string) =>
     a.run(async () => {
@@ -82,10 +90,10 @@ export function SketchIntro() {
     })
   return (
     <section className="sketch-intro" key={take}>
-      <h1 className="sketch-title">
+      <Title className="sketch-title">
         {l('كل ولادنا.. مع بعض', 'All our children, together')}
         <svg viewBox="0 0 200 12" className="scribble" aria-hidden="true"><path pathLength={1} d="M4 8 Q50 2 100 7 T196 5" /></svg>
-      </h1>
+      </Title>
       <SketchScene label={l('رسم لأسرة تحت قوس قزح: أب وأم وطفل على كرسي متحرك وطفلة', 'A drawing of a family under a rainbow: two grown-ups, a child in a wheelchair and a girl')} />
       <p className="sketch-sub">{l('مجتمع واحد لذوي الهمم وأهاليهم', 'One community for children of determination and their families')}</p>
       <div className="pills" role="group" aria-label={l('من أنت؟', 'Who are you?')}>

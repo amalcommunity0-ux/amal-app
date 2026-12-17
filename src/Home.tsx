@@ -3,6 +3,7 @@ import { supabase } from './supabase.ts'
 import { CHILD_COLUMNS, fmtDate, pick, useI18n, useLoad, weekStart, ageInYearsLabel, type Child } from './lib.ts'
 import { useMe } from './me.ts'
 import { Avatar, Empty, Loading, Msg, Page } from './ui.tsx'
+import { SketchIntro } from './Sketch.tsx'
 
 type Weekly = { child_id: string; stars: number; seconds: number }
 
@@ -52,7 +53,7 @@ export function Home() {
       sub={l('ملفات أطفالك خاصة، ولا يراها إلا أنت ومن تسمح له.', "Your children's profiles are private: only you and the people you allow can see them.")}
       actions={<a href="#/child-new" className="button primary">+ {l('إضافة طفل', 'Add a child')}</a>}
     >
-      <a href="#/play" className="pill big kid home-play"><span className="pill-ic" aria-hidden="true">🎈</span><span className="pill-t">{l('ركن الأطفال: فيديوهات وألعاب وألغاز', 'Kids corner: videos, games and puzzles')}</span></a>
+      <SketchIntro level={2} />
 
       {me.anon && (
         <p className="msg info">

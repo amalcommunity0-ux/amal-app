@@ -44,10 +44,9 @@ export default function App() {
   }, [lang])
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      setReady(true)
-    })
+    supabase.auth.getSession()
+      .then(({ data }) => setSession(data.session))
+      .finally(() => setReady(true))
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s)
       if (event === 'PASSWORD_RECOVERY') setRecovering(true)
