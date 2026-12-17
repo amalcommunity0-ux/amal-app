@@ -43,7 +43,7 @@ export function Intro() {
           <img src="/amal-logo.jpg" alt="Amal" className="hero-logo" width="420" height="254" />
           <Mascot mood="wave" size={130} className="hero-mascot" />
         </div>
-        <h1>{l('لكل طفل طريقة لينمو', 'Every child has a way to grow')}</h1>
+        <h2>{l('لكل طفل طريقة لينمو', 'Every child has a way to grow')}</h2>
         <p className="lead">
           {l(
             'أمل مساحة آمنة ومبهجة للأطفال بقدراتهم المختلفة وأسرهم في مصر: ألعاب وقصص تناسب طفلك، خطة أسبوعية بخطوات صغيرة، ومجتمع يفهمك.',
