@@ -14,7 +14,7 @@ export type Pro = {
 export type Org = {
   id: string; kind: string; name: string; governorate: string; city: string; address: string; phone: string; website: string
   services: string; age_groups: string; supported_needs: string; admission: string; hours: string; facilities: string; accessibility: string
-  status: string; status_note: string
+  status: string; status_note: string; source_url: string
 }
 type Review = { author_id: string; rating: number; body: string; created_at: string; profiles: { display_name: string } | null }
 
@@ -93,7 +93,8 @@ function Pros() {
       </div>
       <Msg error={pros.error} />
       {!pros.data ? <Loading /> : list.length === 0 ? (
-        <Empty>{l('لا يوجد متخصصون موثّقون مطابقون بعد. الدليل يمتلئ عندما ينضم المتخصصون وتتم مراجعتهم.', 'No matching verified professionals yet. The directory fills as professionals join and are reviewed.')}</Empty>
+        <Empty>{l('لا يوجد متخصصون موثّقون مطابقون بعد. الدليل يمتلئ عندما ينضم المتخصصون وتتم مراجعتهم.', 'No matching verified professionals yet. The directory fills as professionals join and are reviewed.')}{' '}
+          <a href="#/places">{l('عيادات جامعية ومراكز من مصادر عامة ←', 'University clinics and centres from public sources →')}</a></Empty>
       ) : (
         <ul className="cards">
           {list.map((p) => (
@@ -241,7 +242,7 @@ function Orgs() {
   const [q, setQ] = useState('')
   const [kind, setKind] = useState('')
   const [gov, setGov] = useState('')
-  const orgs = useLoad<Org[]>(() => supabase.from('organizations').select('*').eq('status', 'verified').order('name'), [])
+  const orgs = useLoad<Org[]>(() => supabase.from('organizations').select('*').in('status', ['verified', 'listed']).order('name'), [])
   const list = (orgs.data ?? []).filter((o) => (!q || `${o.name} ${o.services} ${o.city} ${o.supported_needs}`.toLowerCase().includes(q.toLowerCase())) && (!kind || o.kind === kind) && (!gov || o.governorate === gov))
   return (
     <Page title={l('المدارس والمراكز', 'Schools & centers')} sub={l('مدارس دامجة ومراكز تخاطب وتأهيل وتدخل مبكر.', 'Inclusive schools, speech, rehabilitation and early-intervention centers.')}
@@ -252,9 +253,9 @@ function Orgs() {
         <select value={gov} onChange={(e) => setGov(e.target.value)} aria-label={l('المحافظة', 'Governorate')}><Options opts={GOVERNORATES} blank={l('كل المحافظات', 'All governorates')} /></select>
       </div>
       <Msg error={orgs.error} />
-      {!orgs.data ? <Loading /> : list.length === 0 ? <Empty>{l('لا توجد أماكن موثّقة مطابقة بعد. يمكنك اقتراح مكان تعرفه.', "No matching verified places yet. You can suggest one you know.")}</Empty> : (
+      {!orgs.data ? <Loading /> : list.length === 0 ? <Empty>{l('لا توجد أماكن مطابقة بعد. يمكنك اقتراح مكان تعرفه.', 'No matching places yet. You can suggest one you know.')}</Empty> : (
         <ul className="cards">{list.map((o) => (
-          <li key={o.id} className="card"><h3><a href={`#/places/${o.id}`}>{o.name}</a> <Badge status="verified" /></h3>
+          <li key={o.id} className="card"><h3><a href={`#/places/${o.id}`}>{o.name}</a> <Badge status={o.status} /></h3>
             <p>{optLabel(ORG_KINDS, o.kind, lang)}</p><p className="muted small">📍 {optLabel(GOVERNORATES, o.governorate, lang)}{o.city && `، ${o.city}`}</p></li>
         ))}</ul>
       )}
@@ -291,11 +292,13 @@ function OrgPage({ id }: { id: string }) {
         {row(l('الهاتف', 'Phone'), o.phone)}
         {o.website && <p><strong>{l('الموقع الإلكتروني', 'Website')}:</strong> <a href={o.website} target="_blank" rel="noopener noreferrer">{o.website}</a></p>}
         <p><a href={mapUrl(o.name, o.address, o.city, optLabel(GOVERNORATES, o.governorate, 'en'))} target="_blank" rel="noopener noreferrer">🗺️ {l('ابحث على الخريطة', 'Find on the map')}</a></p>
-        {o.status !== 'verified' && <p className="msg warn">{l('هذا المكان لم يتم التحقق منه بعد.', 'This place has not been verified yet.')}</p>}
+        {o.status === 'listed' && <p className="msg warn">{l('هذه المعلومات من مصادر عامة ولم يتحقق منها فريق أمل. اتصل بالمكان للتأكد قبل الزيارة.', 'This information comes from public sources and has not been verified by AMAL. Contact the place to confirm before you visit.')}{o.status_note && <><br />{o.status_note}</>}</p>}
+        {o.status !== 'verified' && o.status !== 'listed' && <p className="msg warn">{l('هذا المكان لم يتم التحقق منه بعد.', 'This place has not been verified yet.')}</p>}
+        {o.source_url && <p className="small"><strong>{l('المصدر', 'Source')}:</strong> <a href={o.source_url} target="_blank" rel="noopener noreferrer">{new URL(o.source_url).hostname}</a></p>}
         {manager && !editing && <button type="button" className="secondary" onClick={() => setEditing(true)}>✏️ {l('عدّل بيانات المكان', 'Edit this page')}</button>}
       </div>
       {manager && editing && <OrgEdit org={o} onDone={() => { setEditing(false); org.reload() }} />}
-      {!manager && o.status === 'verified' && managers.loaded && claims.data && <ClaimForm orgId={o.id} existing={claims.data[0]?.status} onDone={claims.reload} />}
+      {!manager && (o.status === 'verified' || o.status === 'listed') && managers.loaded && claims.data && <ClaimForm orgId={o.id} existing={claims.data[0]?.status} onDone={claims.reload} />}
     </section>
   )
 }

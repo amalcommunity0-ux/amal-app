@@ -2,6 +2,7 @@ import { useI18n } from './lib.ts'
 import { NEEDS, NEED_EMOJI } from './data.ts'
 import { Mascot } from './Mascot.tsx'
 import { GuestButton } from './Intro.tsx'
+import { SketchScene } from './Sketch.tsx'
 
 // Public information pages: programmes by need, professionals, schools, "who should I see?", FAQ.
 // Everything here describes AMAL's own content and services; nothing names a real clinician or school.
@@ -99,6 +100,8 @@ export function SiteNav() {
   return (
     <nav className="mainnav site" aria-label={l('قائمة الموقع', 'Site menu')}>
       <a href="#/">🏠 {l('الرئيسية', 'Home')}</a>
+      <a href="#/play">🎈 {l('ركن الأطفال', 'Kids corner')}</a>
+      <a href="#/for-parents">👨‍👩‍👧 {l('لأولياء الأمور', 'For parents')}</a>
       <a href="#/programs">🧩 {l('البرامج', 'Programmes')}</a>
       <a href="#/for-pros">🩺 {l('للأطباء والمتخصصين', 'For doctors & specialists')}</a>
       <a href="#/for-schools">🏫 {l('للمدارس والمراكز', 'For schools & centres')}</a>
@@ -111,6 +114,7 @@ export function SiteNav() {
 export function SitePage({ page, sub, signedIn }: { page: string; sub?: string; signedIn: boolean }) {
   return (
     <div className="site-page">
+      {page === 'for-parents' && <ForParents signedIn={signedIn} />}
       {page === 'programs' && <Programs need={sub} />}
       {page === 'for-pros' && <ForPros />}
       {page === 'for-schools' && <ForSchools />}
@@ -118,6 +122,35 @@ export function SitePage({ page, sub, signedIn }: { page: string; sub?: string; 
       {page === 'faq' && <Faq />}
       {!signedIn && <JoinBand />}
     </div>
+  )
+}
+
+function ForParents({ signedIn }: { signedIn: boolean }) {
+  const { l } = useI18n()
+  const cards: [string, string, string, string, string, string][] = [
+    ['🧒', 'ملف لكل طفل', 'A profile for each child', 'الاسم والعمر والاهتمامات وما يساعده، والاحتياجات التي تريد التركيز عليها. خاص بك وحدك.', 'Name, age, interests, what helps, and the needs you want to focus on. Private to you.', '#/child-new'],
+    ['📝', 'خطة أسبوعية', 'A weekly plan', 'أسئلة بسيطة عن التواصل والحركة والحياة اليومية، ثم نشاطان يومياً مع سبب كل نشاط. ليس تشخيصاً.', 'Simple questions about communication, movement and daily life, then two activities a day with the reason for each. Not a diagnosis.', '#/child-new'],
+    ['🎈', 'ركن الأطفال', 'Kids corner', 'فيديوهات وألعاب وألغاز وأغاني وقصص بأعمار ومستويات مختلفة، مصممة للتوحد وفرط الحركة وداون والنطق والتعلم.', 'Videos, games, puzzles, songs and stories by age and level, designed for autism, ADHD, Down syndrome, speech and learning.', '#/play'],
+    ['📈', 'متابعة وتقارير', 'Progress and reports', 'ما أنجزه طفلك، الوقت، الأهداف، ملاحظاتك، وتقرير قابل للطباعة كـ PDF.', 'What your child did, time spent, goals, your notes, and a report you can print as PDF.', '#/'],
+    ['🩺', 'دكاترة وأخصائيين', 'Doctors and specialists', 'رسائل ومواعيد وواجبات منزلية، ولا يرى المتخصص طفلك إلا بإذنك.', 'Messages, appointments and home assignments; a specialist only sees your child with your permission.', '#/pros'],
+    ['🏫', 'مدارس ومراكز', 'Schools and centres', 'دليل بالمحافظة والنوع، مع توضيح ما تم التحقق منه وما جاء من مصادر عامة.', 'A directory by governorate and type that shows what is verified and what comes from public sources.', '#/places'],
+    ['💬', 'أهالي بيسألوا ويساعدوا بعض', 'Parents helping each other', 'مجموعات للتوحد وفرط الحركة وداون والتخاطب والدمج، مع إشراف وحماية لخصوصية الأطفال.', "Groups for autism, ADHD, Down syndrome, speech and inclusion, moderated and protecting children's privacy.", '#/community'],
+    ['🆘', 'بطاقة طوارئ ولوحة تواصل', 'Emergency card and talk board', 'بطاقة خاصة بمعلومات التواصل والدعم، ولوحة صور تنطق الكلمات لطفلك.', "A private card with communication and support information, and a picture board that speaks your child's words.", '#/child-new'],
+  ]
+  return (
+    <>
+      <header className="section-head page-head center">
+        <SketchScene label={l('رسم لأسرة تحت قوس قزح', 'A drawing of a family under a rainbow')} />
+        <h1>👨‍👩‍👧 {l('لأولياء الأمور', 'For parents')}</h1>
+        <p className="lead">{l('كل ما تحتاجه لطفلك في مكان واحد، بالعربي وبخطوات صغيرة.', 'Everything you need for your child in one place, in Arabic and in small steps.')}</p>
+      </header>
+      <div className="grid4 inside-grid">
+        {cards.map(([e, ar, en, dar, den, href]) => (
+          <article key={en} className="card inside-card"><span className="feature-emoji" aria-hidden="true">{e}</span><h3>{l(ar, en)}</h3><p>{l(dar, den)}</p>
+            {signedIn && <a href={href}>{l('افتح ←', 'Open →')}</a>}</article>
+        ))}
+      </div>
+    </>
   )
 }
 
@@ -250,6 +283,8 @@ function Guide() {
       <header className="section-head page-head"><h1>🧭 {l('من أستشير؟', 'Who should I see?')}</h1>
         <p className="lead">{l('دليل عام لمساعدتك على معرفة نوع المتخصص المناسب لسؤالك. ليس تشخيصاً.', 'A general guide to the kind of specialist that fits your question. It is not a diagnosis.')}</p></header>
       <p className="msg warn">{l('ابدأ دائماً بطبيب الأطفال، فهو يوجّهك. وفي أي حالة طارئة اتصل بالإسعاف 123.', 'Always start with your paediatrician, who can refer you. In an emergency call an ambulance on 123.')}</p>
+      <p className="msg">📞 {l('خط نجدة الطفل 16000 (المجلس القومي للطفولة والأمومة): مجاني، ٢٤ ساعة، هاتف وواتساب.', 'Child Helpline 16000 (National Council for Childhood and Motherhood): free, 24/7, by phone and WhatsApp.')}{' '}
+        <a href="https://childhelplineinternational.org/egypt-child-helpline-egypt/" target="_blank" rel="noopener noreferrer">{l('المصدر', 'Source')}</a></p>
       <table className="guide">
         <thead><tr><th scope="col">{l('إذا لاحظت…', 'If you notice…')}</th><th scope="col">{l('قد يساعدك', 'It may help to see')}</th></tr></thead>
         <tbody>{rows.map(([e, a, b]) => <tr key={a[1]}><td><span aria-hidden="true">{e}</span> {l(...a)}</td><td><strong>{l(...b)}</strong></td></tr>)}</tbody>

@@ -4,6 +4,7 @@ import { Msg, useAction } from './ui.tsx'
 import { Mascot } from './Mascot.tsx'
 import { NEEDS, NEED_EMOJI } from './data.ts'
 import { PROGRAMS } from './Site.tsx'
+import { SketchIntro } from './Sketch.tsx'
 
 export function GuestButton({ className = 'primary big' }: { className?: string }) {
   const { l } = useI18n()
@@ -33,6 +34,7 @@ export function Intro() {
 
   return (
     <main className="intro">
+      <SketchIntro />
       <section className="intro-hero">
         <div className="bubbles" aria-hidden="true">
           <span className="b1" /><span className="b2" /><span className="b3" /><span className="b4" /><span className="b5" />

@@ -9,7 +9,8 @@ import { Auth, NewPassword } from './Auth.tsx'
 import { Home } from './Home.tsx'
 import { ChildForm } from './ChildForm.tsx'
 import { ChildPage } from './ChildPage.tsx'
-import { Kids } from './Kids.tsx'
+import { Kids, PlayZone } from './Kids.tsx'
+import { PlayGate } from './Sketch.tsx'
 import { Community } from './Community.tsx'
 import { Directory } from './Directory.tsx'
 import { Messages, Appointments } from './Messages.tsx'
@@ -115,7 +116,12 @@ export default function App() {
   else if (session && mfaNeeded) body = <><Header langButton={langButton} /><MfaGate onDone={() => setMfaNeeded(false)} /></>
   else if (!session || !me) {
     body =
-      route[0] === 'login' || route[0] === 'signup' ? (
+      route[0] === 'play' ? (
+        <>
+          <Header langButton={langButton} />
+          <PlayGate />
+        </>
+      ) : route[0] === 'login' || route[0] === 'signup' ? (
         <>
           <Header langButton={langButton} />
           <main><Auth initial={route[0] === 'signup' ? 'signUp' : 'signIn'} /></main>
@@ -127,6 +133,8 @@ export default function App() {
           <Footer />
         </>
       )
+  } else if (route[0] === 'play') {
+    body = <PlayZone door={route[1]} contentId={route[2]} langButton={langButton} />
   } else if (route[0] === 'kids' && route[1]) {
     body = <Kids childId={route[1]} contentId={route[2]} langButton={langButton} />
   } else {
@@ -148,14 +156,14 @@ export default function App() {
   )
 }
 
-const SITE = ['programs', 'for-pros', 'for-schools', 'guide', 'faq']
+const SITE = ['for-parents', 'programs', 'for-pros', 'for-schools', 'guide', 'faq']
 
 function Footer() {
   const { l } = useI18n()
   return (
     <footer className="footer no-print">
       <nav className="footer-links" aria-label={l('روابط', 'Links')}>
-        <a href="#/programs">{l('البرامج', 'Programmes')}</a> · <a href="#/for-pros">{l('للمتخصصين', 'For specialists')}</a> · <a href="#/for-schools">{l('للمدارس', 'For schools')}</a> · <a href="#/guide">{l('من أستشير؟', 'Who should I see?')}</a> · <a href="#/faq">{l('أسئلة شائعة', 'FAQ')}</a>
+        <a href="#/play">{l('ركن الأطفال', 'Kids corner')}</a> · <a href="#/for-parents">{l('لأولياء الأمور', 'For parents')}</a> · <a href="#/programs">{l('البرامج', 'Programmes')}</a> · <a href="#/for-pros">{l('للمتخصصين', 'For specialists')}</a> · <a href="#/for-schools">{l('للمدارس', 'For schools')}</a> · <a href="#/guide">{l('من أستشير؟', 'Who should I see?')}</a> · <a href="#/faq">{l('أسئلة شائعة', 'FAQ')}</a>
       </nav>
       <p>{l('أمل · لكل طفل طريقة لينمو', 'AMAL · Every child has a way to grow')}</p>
       <p className="muted">{l('أمل منصة تعليمية وليست بديلاً عن التشخيص أو العلاج الطبي.', 'AMAL is an educational platform, not a substitute for medical diagnosis or treatment.')}</p>
@@ -213,6 +221,7 @@ function Header({ langButton, me, unread = 0 }: { langButton: ReactNode; me?: Me
       {me && (
         <nav className="mainnav" aria-label={l('القائمة الرئيسية', 'Main menu')}>
           <a href="#/">🏠 {l('الرئيسية', 'Home')}</a>
+          <a href="#/play">🎈 {l('ركن الأطفال', 'Kids corner')}</a>
           <a href="#/community">💬 {l('المجتمع', 'Community')}</a>
           <a href="#/pros">🩺 {l('المتخصصون', 'Professionals')}</a>
           <a href="#/places">🏫 {l('المدارس والمراكز', 'Schools & centers')}</a>
