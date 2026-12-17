@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase.ts'
-import { CHILD_COLUMNS, ageInYears, dayIndex, go, loadContent, pick, recordProgress, speak, useI18n, useLoad, weekStart, type Child, type Content, type PlanItem, type Progress } from './lib.ts'
+import { CHILD_COLUMNS, ageInYears, speak, dayIndex, go, loadContent, pick, recordProgress, useI18n, useLoad, weekStart, type Child, type Content, type PlanItem, type Progress } from './lib.ts'
 import { rewards } from './plan.ts'
-import { BADGES, KINDS } from './data.ts'
+import { BADGES, KINDS, NEEDS, NEED_EMOJI } from './data.ts'
+import { useMe } from './me.ts'
 import { Board } from './Board.tsx'
 import { Player } from './player.tsx'
 import { Mascot } from './Mascot.tsx'
@@ -36,7 +37,7 @@ export function Kids({ childId, contentId, langButton }: { childId: string; cont
   else if (contentId?.startsWith('tool-')) body = <KidTool name={contentId.slice(5)} child={c} say={say} onSaved={child.reload} />
   else if (contentId) {
     const item = byId.get(contentId)
-    body = item ? <Play child={c} item={item} say={say} onDone={progress.reload} showRewards={showRewards} /> : <p>{l('غير موجود', 'Not found')}</p>
+    body = item ? <Play child={c} item={item} say={say} onDone={progress.reload} showRewards={showRewards} home={`#/kids/${c.id}`} sound={s.sound !== false} /> : <p>{l('غير موجود', 'Not found')}</p>
   } else {
     const today = (plan.data?.items ?? []).filter((i) => i.day === dayIndex() && i.approved).map((i) => byId.get(i.content_id)).filter((x): x is Content => !!x)
     const r = rewards(progress.data ?? [], content.data)
@@ -74,12 +75,15 @@ function ExitButton({ onExit }: { onExit: () => void }) {
   )
 }
 
-function Play({ child, item, say, onDone, showRewards }: { child: Child; item: Content; say: (t: string) => void; onDone: () => void; showRewards: boolean }) {
+// child is null in the open kids zone: same activities, nothing saved
+function Play({ child, item, say, onDone, showRewards, home, sound }: {
+  child: Child | null; item: Content; say: (t: string) => void; onDone: () => void; showRewards: boolean; home: string; sound: boolean
+}) {
   const { l, lang } = useI18n()
   const [started] = useState(() => Date.now())
   const [result, setResult] = useState<{ stars: number; saved: string } | null>(null)
   const [round, setRound] = useState(0)
-  const [level, setLevel] = useState<1 | 2 | 3>(child.settings.level ?? 1)
+  const [level, setLevel] = useState<1 | 2 | 3>(child?.settings.level ?? 1)
   const levelled = item.kind === 'game' || item.kind === 'puzzle'
 
   useEffect(() => {
@@ -88,6 +92,7 @@ function Play({ child, item, say, onDone, showRewards }: { child: Child; item: C
 
   async function finish(stars: number) {
     say(l('أحسنت! عمل رائع', 'Well done! Great work'))
+    if (!child) return setResult({ stars, saved: 'none' })
     const seconds = Math.min(7200, Math.round((Date.now() - started) / 1000))
     const r = await recordProgress({ child_id: child.id, content_id: item.id, stars, seconds })
     setResult({ stars, saved: typeof r === 'string' ? r : 'error' })
@@ -107,7 +112,7 @@ function Play({ child, item, say, onDone, showRewards }: { child: Child; item: C
         <div className="form-actions center">
           <button type="button" className="secondary big" onClick={() => { setResult(null); setRound(round + 1) }}>🔁 {l('مرة أخرى', 'Again')}</button>
           {levelled && level < 3 && result.stars === 3 && <button type="button" className="secondary big" onClick={() => { setLevel((level + 1) as 2 | 3); setResult(null); setRound(round + 1) }}>⬆ {l('المستوى التالي', 'Next level')}</button>}
-          <a href={`#/kids/${child.id}`} className="button primary big">🏠 {l('ألعاب أخرى', 'More games')}</a>
+          <a href={home} className="button primary big">🏠 {l('ألعاب أخرى', 'More games')}</a>
         </div>
       </div>
     )
@@ -124,7 +129,7 @@ function Play({ child, item, say, onDone, showRewards }: { child: Child; item: C
           ))}
         </div>
       )}
-      <Player key={`${round}-${level}`} content={item} level={level} onFinish={finish} say={say} sound={child.settings.sound !== false} />
+      <Player key={`${round}-${level}`} content={item} level={level} onFinish={finish} say={say} sound={sound} />
     </div>
   )
 }
@@ -215,5 +220,125 @@ function KidHome({ child: c, content, today, doneToday, r, showRewards, onSaved 
         </>
       )}
     </>
+  )
+}
+
+// ---------------------------------------------------------------- open kids zone
+const AGES: [string, string, number, number][] = [['🐣', '٢–٤', 2, 4], ['🚲', '٥–٧', 5, 7], ['🚀', '٨–١٢', 8, 12]]
+const DOORS: [string, string, string, string, string[]][] = [
+  ['videos', '🎬', 'فيديوهات', 'Videos', ['animated', 'video']],
+  ['games', '🎮', 'ألعاب', 'Games', ['game']],
+  ['puzzles', '🧩', 'ألغاز', 'Puzzles', ['puzzle']],
+  ['songs', '🎵', 'أغاني', 'Songs', ['song']],
+  ['stories', '📖', 'قصص', 'Stories', ['story']],
+  ['talk', '🗣️', 'نتكلم ونتعلم', 'Talk and learn', ['speech', 'lesson', 'flashcards', 'quiz']],
+  ['life', '🪥', 'يومي', 'My day', ['routine', 'activity']],
+]
+
+// Where any child goes straight to videos, games and puzzles: pick an age, pick a door, play. Nothing is saved here;
+// a child profile (kids mode) adds the plan, stars and progress.
+export function PlayZone({ door, contentId, langButton }: { door?: string; contentId?: string; langButton: ReactNode }) {
+  const { l, lang } = useI18n()
+  const me = useMe()
+  const content = useLoad<Content[]>(loadContent, [])
+  const kids = useLoad<{ id: string; display_name: string }[]>(() => supabase.from('child_profiles').select('id, display_name').eq('parent_id', me.id).order('created_at'), [me.id])
+  const [age, setAge] = useState(() => localStorage.getItem('play-age') ?? '')
+  const [need, setNeed] = useState(() => localStorage.getItem('play-need') ?? '')
+  const [sound, setSound] = useState(() => localStorage.getItem('play-sound') !== 'off')
+  const keep = (k: string, v: string) => localStorage.setItem(k, v)
+  const say = (t: string) => { if (sound) speak(t, lang) }
+  const band = AGES.find(([, , lo]) => String(lo) === age)
+  const d = DOORS.find(([k]) => k === door)
+  const fits = (x: Content) => !!band && x.min_age <= band[3] && x.max_age >= band[2] && (!need || !(x.needs ?? []).length || (x.needs ?? []).includes(need))
+  const back = contentId && d ? `#/play/${d[0]}` : door ? '#/play' : null
+
+  let body: ReactNode
+  if (content.error) body = <Msg error={content.error} />
+  else if (!content.data) body = <Loading />
+  else if (contentId) {
+    const item = content.data.find((x) => x.id === contentId)
+    body = item ? <Play child={null} item={item} say={say} onDone={() => {}} showRewards home={back ?? '#/play'} sound={sound} /> : <p>{l('غير موجود', 'Not found')}</p>
+  } else if (!band) {
+    body = (
+      <>
+        <div className="zone-hello"><Mascot mood="wave" size={80} /><h1>{l('أهلاً! كم عمرك؟', 'Hi! How old are you?')}</h1></div>
+        <ul className="age-pick">
+          {AGES.map(([e, ar, lo, hi]) => (
+            <li key={lo}><button type="button" className="age-card" onClick={() => { keep('play-age', String(lo)); setAge(String(lo)); say(l('يلا نلعب!', "Let's play!")) }}>
+              <span className="big-emoji" aria-hidden="true">{e}</span>{lang === 'ar' ? ar : `${lo}–${hi}`}<small>{l('سنوات', 'years')}</small>
+            </button></li>
+          ))}
+        </ul>
+      </>
+    )
+  } else if (d) {
+    const items = content.data.filter((x) => d[4].includes(x.kind) && fits(x))
+    body = (
+      <>
+        <h1><span aria-hidden="true">{d[1]}</span> {l(d[2], d[3])}</h1>
+        {items.length === 0 ? <p className="kid-note">{l('لا يوجد شيء هنا لهذا العمر بعد. جرّب باباً آخر.', 'Nothing here for this age yet. Try another door.')}</p> : (
+          <ul className="kid-tiles small">
+            {items.map((x) => (
+              <li key={x.id} className="tile-wrap">
+                <a href={`#/play/${d[0]}/${x.id}`} className={`kid-tile k-${x.kind}`}>
+                  <span className="big-emoji" aria-hidden="true">{x.emoji}</span><span>{pick(lang, x.title_ar, x.title_en)}</span>
+                  {(x.kind === 'game' || x.kind === 'puzzle') && <small className="kind-tag">{l('٣ مستويات', '3 levels')}</small>}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </>
+    )
+  } else {
+    const setNeedKeep = (k: string) => { keep('play-need', k); setNeed(k) }
+    body = (
+      <>
+        <div className="zone-hello">
+          <Mascot mood="happy" size={80} />
+          <div>
+            <h1>{l('يلا نلعب ونتعلم!', "Let's play and learn!")}</h1>
+            <div className="chips"><button type="button" onClick={() => { keep('play-age', ''); setAge('') }}>{band[0]} {lang === 'ar' ? `عمري ${band[1]}` : `Age ${band[2]}–${band[3]}`} ✏️</button></div>
+          </div>
+        </div>
+        <ul className="doors">
+          {DOORS.map(([k, e, ar, en, kinds]) => {
+            const n = content.data!.filter((x) => kinds.includes(x.kind) && fits(x)).length
+            return n > 0 && (
+              <li key={k}><a href={`#/play/${k}`} className={`door ${k}`}><span className="big-emoji" aria-hidden="true">{e}</span>{l(ar, en)}<small>{l(`${n} نشاط`, `${n} activities`)}</small></a></li>
+            )
+          })}
+        </ul>
+        <section className="card grown-ups">
+          <h2>{l('لولي الأمر', 'For grown-ups')}</h2>
+          <p>{l('اعرض الأنشطة المصممة لاحتياج طفلك:', "Show activities designed for your child's needs:")}</p>
+          <div className="chips" role="group" aria-label={l('الاحتياج', 'Need')}>
+            <button type="button" className={need === '' ? 'on' : ''} aria-pressed={need === ''} onClick={() => setNeedKeep('')}>🌈 {l('للجميع', 'Everyone')}</button>
+            {NEEDS.map(([k, ar, en]) => <button key={k} type="button" className={need === k ? 'on' : ''} aria-pressed={need === k} onClick={() => setNeedKeep(k)}>{NEED_EMOJI[k]} {l(ar, en)}</button>)}
+          </div>
+          {kids.data?.length ? (
+            <p>{l('لحفظ النجوم والتقدم، العب من ملف طفلك: ', "To save stars and progress, play from your child's profile: ")}
+              {kids.data.map((k) => <a key={k.id} href={`#/kids/${k.id}`} className="button secondary">{k.display_name}</a>)}</p>
+          ) : (
+            <p className="muted">{l('هنا لا نحفظ شيئاً. لخطة أسبوعية وحفظ النجوم، ', 'Nothing is saved here. For a weekly plan and saved stars, ')}<a href="#/child-new">{l('أضف ملف طفلك', "add your child's profile")}</a>.</p>
+          )}
+        </section>
+      </>
+    )
+  }
+
+  return (
+    <div className="kids">
+      <header className="kids-bar">
+        {back ? <a href={back} className="kid-back" aria-label={l('رجوع', 'Back')}>{lang === 'ar' ? '➡️' : '⬅️'}</a> : <img src="/amal-logo.jpg" alt="Amal" className="logo-img" width="90" height="54" />}
+        <div className="kids-bar-end">
+          <button type="button" className="sound-btn" aria-pressed={sound} aria-label={l('الصوت', 'Sound')}
+            onClick={() => { keep('play-sound', sound ? 'off' : 'on'); setSound(!sound) }}>{sound ? '🔊' : '🔇'}</button>
+          {langButton}
+          <ExitButton onExit={() => go('')} />
+        </div>
+      </header>
+      <main>{body}</main>
+    </div>
   )
 }

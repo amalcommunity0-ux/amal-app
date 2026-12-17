@@ -37,6 +37,7 @@ export const ORG_KINDS: Opt[] = [
   ['rehab_center', 'مركز تأهيل', 'Rehabilitation center'],
   ['early_intervention', 'مركز تدخل مبكر', 'Early intervention center'],
   ['support_center', 'مركز دعم تعليمي', 'Educational support center'],
+  ['medical_clinic', 'مستشفى أو عيادة جامعية', 'Hospital or university clinic'],
 ]
 
 export const CATEGORIES: Opt[] = [

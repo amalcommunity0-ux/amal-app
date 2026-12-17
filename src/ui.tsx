@@ -83,6 +83,7 @@ export function Badge({ status }: { status: string }) {
   const { l } = useI18n()
   const map: Record<string, [string, string, string]> = {
     verified: ['✔ تم التحقق', '✔ Verified', 'ok'],
+    listed: ['من مصادر عامة · غير موثّق', 'Public source · not verified', 'warn'],
     pending: ['قيد المراجعة', 'Pending review', 'warn'],
     needs_info: ['مطلوب معلومات إضافية', 'More information needed', 'warn'],
     rejected: ['مرفوض', 'Rejected', 'bad'],

@@ -52,6 +52,8 @@ export function Home() {
       sub={l('ملفات أطفالك خاصة، ولا يراها إلا أنت ومن تسمح له.', "Your children's profiles are private: only you and the people you allow can see them.")}
       actions={<a href="#/child-new" className="button primary">+ {l('إضافة طفل', 'Add a child')}</a>}
     >
+      <a href="#/play" className="pill big kid home-play"><span className="pill-ic" aria-hidden="true">🎈</span><span className="pill-t">{l('ركن الأطفال: فيديوهات وألعاب وألغاز', 'Kids corner: videos, games and puzzles')}</span></a>
+
       {me.anon && (
         <p className="msg info">
           {l('أنت تتصفح كضيف. بياناتك محفوظة في هذا المتصفح. ', "You're exploring as a guest. Your data is kept for this browser. ")}
